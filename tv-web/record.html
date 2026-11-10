@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ভয়েস রেকর্ডার • Bari Jao Studio</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body {
+      overflow-y: auto;
+      height: auto;
+      min-height: 100vh;
+      padding-bottom: 4rem;
+    }
+    .recorder-container {
+      max-width: 800px;
+      margin: 2rem auto;
+      padding: 0 1.5rem;
+    }
+    .record-card {
+      background: var(--bg-card);
+      border: 2px solid var(--border);
+      border-radius: 24px;
+      padding: 2.5rem;
+      text-align: center;
+      margin-top: 1.5rem;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+    .step-counter {
+      font-size: 1.2rem;
+      color: var(--accent-blue);
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+    }
+    .phrase-bengali {
+      font-size: 3rem;
+      font-weight: 900;
+      color: #fff;
+      margin: 1.5rem 0;
+      line-height: 1.3;
+    }
+    .phrase-id {
+      font-size: 1rem;
+      color: var(--text-dim);
+      font-family: monospace;
+      margin-bottom: 2rem;
+    }
+    .record-btn-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+    }
+    .btn-record {
+      width: 90px;
+      height: 90px;
+      border-radius: 50%;
+      background: #ef4444;
+      border: 4px solid #fff;
+      color: #fff;
+      font-size: 2.5rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s, background-color 0.2s;
+    }
+    .btn-record.recording {
+      animation: pulse-red 1s infinite;
+      background: #dc2626;
+      border-radius: 20%;
+    }
+    @keyframes pulse-red {
+      0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      70% { transform: scale(1.1); box-shadow: 0 0 0 20px rgba(239, 68, 68, 0); }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    .preview-audio {
+      margin: 1rem 0;
+      width: 100%;
+      max-width: 400px;
+    }
+    .nav-buttons {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 2rem;
+      gap: 1rem;
+    }
+    .btn-nav {
+      background: var(--border);
+      color: #fff;
+      border: none;
+      padding: 1rem 2rem;
+      border-radius: 12px;
+      font-size: 1.2rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-nav:hover {
+      background: #334155;
+    }
+    .btn-primary {
+      background: var(--accent-green);
+      color: #000;
+    }
+    .btn-primary:hover {
+      background: #34d399;
+    }
+    .progress-bar {
+      width: 100%;
+      height: 8px;
+      background: var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 1.5rem;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--accent-green);
+      transition: width 0.3s;
+    }
+    .status-badge-rec {
+      display: inline-block;
+      padding: 0.3rem 0.8rem;
+      border-radius: 20px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+    }
+    .badge-recorded {
+      background: rgba(16, 185, 129, 0.2);
+      color: var(--accent-green);
+    }
+    .badge-unrecorded {
+      background: rgba(148, 163, 184, 0.2);
+      color: var(--text-dim);
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+</head>
+<body>
+
+  <header class="app-header">
+    <div class="brand-title">
+      <span class="logo-icon">🎙️</span>
+      <div>
+        <h1>বাড়ি যাও • নিজের কণ্ঠ রেকর্ডার</h1>
+      </div>
+    </div>
+    <div>
+      <a href="index.html" class="btn-nav" style="text-decoration: none; padding: 0.6rem 1.2rem; font-size: 1rem;">
+        📺 টিভি ড্যাশবোর্ড দেখুন
+      </a>
+    </div>
+  </header>
+
+  <div class="recorder-container">
+    <div class="progress-bar">
+      <div id="progressFill" class="progress-fill" style="width: 0%;"></div>
+    </div>
+
+    <div class="record-card">
+      <div id="stepCounter" class="step-counter">১ / ৬৯</div>
+      <div id="recStatus" class="status-badge-rec badge-unrecorded">এখনও রেকর্ড করা হয়নি</div>
+      
+      <div id="phraseBengali" class="phrase-bengali">রিদের বর্তমান অবস্থান</div>
+      <div id="phraseId" class="phrase-id">prefix_location.mp3</div>
+
+      <div class="record-btn-row">
+        <button id="btnRecord" class="btn-record" title="রেকর্ড শুরু করতে চাপুন">
+          ⏺
+        </button>
+      </div>
+
+      <div id="playbackContainer" style="display: none;">
+        <p style="color: var(--text-dim); margin-bottom: 0.5rem;">আপনার রেকর্ড করা অডিও:</p>
+        <audio id="audioPreview" controls class="preview-audio"></audio>
+      </div>
+
+      <div class="nav-buttons">
+        <button id="btnPrev" class="btn-nav">◀ পূর্ববর্তী</button>
+        <button id="btnDownloadCurrent" class="btn-nav" style="display: none; background: var(--accent-blue);">
+          💾 এই ফাইলটি ডাউনলোড
+        </button>
+        <button id="btnNext" class="btn-nav btn-primary">পরবর্তী ➔</button>
+      </div>
+    </div>
+
+    <!-- Bulk Download All -->
+    <div style="margin-top: 2rem; text-align: center;">
+      <button id="btnDownloadAllZip" class="btn-nav btn-primary" style="font-size: 1.3rem; padding: 1.2rem 2.5rem;">
+        📦 সব রেকর্ড করা অডিও ZIP ডাউনলোড করুন
+      </button>
+      <p style="color: var(--text-dim); font-size: 0.95rem; margin-top: 0.8rem;">
+        ডাউনলোড করা ফাইলগুলো সরাসরি <code style="color: var(--accent-blue);">tv-web/audio/</code> ফোল্ডারে রাখলেই টিভিতে আপনার নিজস্ব কণ্ঠে ঘোষণা বাজবে!
+      </p>
+    </div>
+  </div>
+
+  <script>
+    const ITEMS = [
+      // Fixed Stems
+      { id: "prefix_location", text: "রিদের বর্তমান অবস্থান" },
+      { id: "prefix_speed", text: "বাসের বর্তমান গতি" },
+      { id: "suffix_kmh", text: "কিলোমিটার প্রতি ঘণ্টা" },
+      { id: "speed_stuck_jam", text: "বাসটি এখন জ্যামে আটকে আছে" },
+      { id: "prefix_next_stop", text: "পরবর্তী স্থান" },
+      { id: "prefix_eta_duration", text: "পৌঁছাতে লাগতে পারে প্রায়" },
+      { id: "prefix_eta_clock", text: "পৌঁছানোর সম্ভাব্য সময়" },
+      { id: "suffix_minute", text: "মিনিট" },
+      { id: "special_gaital", text: "রিদ গাইটাল বাসস্ট্যান্ডে পৌঁছেছে। এখন রিকশায় বাসার উদ্দেশ্যে রওনা হয়েছে।" },
+      { id: "special_final_50m", text: "রিদ বাসার কাছাকাছি চলে এসেছে। অনুগ্রহ করে গেট খোলার প্রস্তুতি নিন। ধন্যবাদ।" },
+      { id: "rikshaw_moving", text: "রিকশা বাসার দিকে এগোচ্ছে" },
+
+      // Checkpoints
+      { id: "stop_dhaka_airport", text: "ঢাকা বিমানবন্দর" },
+      { id: "stop_uttora_ajompur", text: "উত্তরা আজমপুর" },
+      { id: "stop_tongi_station_road", text: "টঙ্গী স্টেশন রোড" },
+      { id: "stop_tongi_college_gate", text: "টঙ্গী কলেজ গেট" },
+      { id: "stop_tongi_boro_bari", text: "টঙ্গী বড় বাড়ি" },
+      { id: "stop_board_bazar", text: "বোর্ড বাজার" },
+      { id: "stop_bhogra_bypass", text: "ভোগড়া বাইপাস" },
+      { id: "stop_gazipur_chowrasta", text: "গাজীপুর চৌরাস্তা" },
+      { id: "stop_shalna_mor", text: "শালনা মোড়" },
+      { id: "stop_masterbari", text: "মাস্টারবাড়ি" },
+      { id: "stop_rajendropur_chowrasta", text: "রাজেন্দ্রপুর চৌরাস্তা" },
+      { id: "stop_rajendropur_cantonment", text: "রাজেন্দ্রপুর সেনানিবাস" },
+      { id: "stop_shripur", text: "শ্রীপুর" },
+      { id: "stop_capashia_petrol_pump", text: "কাপাসিয়া পেট্রোল পাম্প" },
+      { id: "stop_capashia_bridge", text: "কাপাসিয়া ব্রিজ" },
+      { id: "stop_miar_bazar", text: "মিয়ার বাজার" },
+      { id: "stop_amraid_bazar", text: "আমরাইদ বাজার" },
+      { id: "stop_ujoli_bazar", text: "উজলী বাজার" },
+      { id: "stop_toke_bazar", text: "টোক বাজার" },
+      { id: "stop_thanar_ghat", text: "থানার ঘাট" },
+      { id: "stop_mirzapur", text: "মির্জাপুর" },
+      { id: "stop_pakundia_bypass", text: "পাকুন্দিয়া বাইপাস" },
+      { id: "stop_kodalia_chowrastha", text: "কোদালিয়া চৌরাস্তা" },
+      { id: "stop_binnati_chowrastha", text: "বিন্নাতি চৌরাস্তা" },
+      { id: "stop_jailkhanar_mor", text: "জেলখানার মোড়" },
+      { id: "stop_bailey_bridge", text: "বেইলি ব্রিজ" },
+      { id: "stop_shogra_bissho_road", text: "শোগ্রা বিশ্বরোড" },
+      { id: "stop_borpul", text: "বরপুল" },
+      { id: "stop_gaital_bus_stand", text: "গাইটাল বাসস্ট্যান্ড" },
+      { id: "stop_farmer_mor", text: "ফার্মের মোড়" },
+      { id: "stop_bot_tola", text: "বটতলা" },
+      { id: "stop_pagla_moshjid", text: "পাগলা মসজিদ" },
+      { id: "stop_shikkhok_polli", text: "শিক্ষক পল্লী" },
+      { id: "stop_baitul_mamur_jame_moshjid", text: "বায়তুল মামুর জামে মসজিদ" },
+      { id: "stop_basha_theke_50m", text: "বাসা থেকে পঞ্চাশ মিটার" },
+
+      // Numbers
+      { id: "num_5", text: "পাঁচ" },
+      { id: "num_10", text: "দশ" },
+      { id: "num_15", text: "পনেরো" },
+      { id: "num_20", text: "বিশ" },
+      { id: "num_25", text: "পঁচিশ" },
+      { id: "num_30", text: "ত্রিশ" },
+      { id: "num_35", text: "পঁয়ত্রিশ" },
+      { id: "num_40", text: "চল্লিশ" },
+      { id: "num_45", text: "পঁয়তাল্লিশ" },
+      { id: "num_50", text: "পঞ্চাশ" },
+      { id: "num_55", text: "পঞ্চান্ন" },
+      { id: "num_60", text: "ষাট" },
+      { id: "num_70", text: "সত্তর" },
+      { id: "num_80", text: "আশি" },
+
+      // Hours
+      { id: "hour_4", text: "চারটা" },
+      { id: "hour_5", text: "পাঁচটা" },
+      { id: "hour_6", text: "ছয়টা" },
+      { id: "hour_7", text: "সাতটা" },
+      { id: "hour_8", text: "আটটা" },
+      { id: "hour_9", text: "নয়টা" },
+      { id: "hour_10", text: "দশটা" },
+      { id: "hour_11", text: "এগারোটা" },
+      { id: "hour_12", text: "বারোটা" },
+    ];
+
+    let currentIndex = 0;
+    let mediaRecorder = null;
+    let audioChunks = [];
+    const recordedBlobs = new Map(); // id -> Blob
+
+    const stepCounter = document.getElementById('stepCounter');
+    const recStatus = document.getElementById('recStatus');
+    const phraseBengali = document.getElementById('phraseBengali');
+    const phraseId = document.getElementById('phraseId');
+    const btnRecord = document.getElementById('btnRecord');
+    const playbackContainer = document.getElementById('playbackContainer');
+    const audioPreview = document.getElementById('audioPreview');
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+    const btnDownloadCurrent = document.getElementById('btnDownloadCurrent');
+    const btnDownloadAllZip = document.getElementById('btnDownloadAllZip');
+    const progressFill = document.getElementById('progressFill');
+
+    function updateCard() {
+      const item = ITEMS[currentIndex];
+      stepCounter.textContent = `${currentIndex + 1} / ${ITEMS.length}`;
+      phraseBengali.textContent = item.text;
+      phraseId.textContent = `${item.id}.mp3`;
+      progressFill.style.width = `${((currentIndex + 1) / ITEMS.length) * 100}%`;
+
+      const existingBlob = recordedBlobs.get(item.id);
+      if (existingBlob) {
+        recStatus.textContent = '✓ রেকর্ড সম্পন্ন';
+        recStatus.className = 'status-badge-rec badge-recorded';
+        playbackContainer.style.display = 'block';
+        audioPreview.src = URL.createObjectURL(existingBlob);
+        btnDownloadCurrent.style.display = 'inline-block';
+      } else {
+        recStatus.textContent = 'এখনও রেকর্ড করা হয়নি';
+        recStatus.className = 'status-badge-rec badge-unrecorded';
+        playbackContainer.style.display = 'none';
+        btnDownloadCurrent.style.display = 'none';
+      }
+
+      btnPrev.disabled = currentIndex === 0;
+      btnNext.textContent = currentIndex === ITEMS.length - 1 ? 'সম্পন্ন ➔' : 'পরবর্তী ➔';
+    }
+
+    async function toggleRecording() {
+      if (!mediaRecorder || mediaRecorder.state === 'inactive') {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          audioChunks = [];
+          mediaRecorder = new MediaRecorder(stream);
+
+          mediaRecorder.ondataavailable = (e) => {
+            if (e.data.size > 0) audioChunks.push(e.data);
+          };
+
+          mediaRecorder.onstop = () => {
+            const blob = new Blob(audioChunks, { type: 'audio/mp3' });
+            const item = ITEMS[currentIndex];
+            recordedBlobs.set(item.id, blob);
+            updateCard();
+            stream.getTracks().forEach(t => t.stop());
+          };
+
+          mediaRecorder.start();
+          btnRecord.classList.add('recording');
+          btnRecord.textContent = '⏹';
+        } catch (err) {
+          alert('মাইক্রোফোন অনুমতি পাওয়া যায়নি: ' + err.message);
+        }
+      } else if (mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+        btnRecord.classList.remove('recording');
+        btnRecord.textContent = '⏺';
+      }
+    }
+
+    btnRecord.addEventListener('click', toggleRecording);
+
+    btnPrev.addEventListener('click', () => {
+      if (currentIndex > 0) {
+        currentIndex--;
+        updateCard();
+      }
+    });
+
+    btnNext.addEventListener('click', () => {
+      if (currentIndex < ITEMS.length - 1) {
+        currentIndex++;
+        updateCard();
+      }
+    });
+
+    btnDownloadCurrent.addEventListener('click', () => {
+      const item = ITEMS[currentIndex];
+      const blob = recordedBlobs.get(item.id);
+      if (blob) {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${item.id}.mp3`;
+        a.click();
+      }
+    });
+
+    btnDownloadAllZip.addEventListener('click', async () => {
+      if (recordedBlobs.size === 0) {
+        alert('আগে অন্তত একটি অডিও রেকর্ড করুন!');
+        return;
+      }
+      btnDownloadAllZip.textContent = 'প্যাক করা হচ্ছে...';
+      const zip = new JSZip();
+      for (const [id, blob] of recordedBlobs.entries()) {
+        zip.file(`${id}.mp3`, blob);
+      }
+      const zipContent = await zip.generateAsync({ type: 'blob' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(zipContent);
+      a.download = 'bari_jao_my_voice_audios.zip';
+      a.click();
+      btnDownloadAllZip.textContent = '📦 সব রেকর্ড করা অডিও ZIP ডাউনলোড করুন';
+    });
+
+    updateCard();
+  </script>
+</body>
+</html>
