@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>বাড়ি যাও • Bari Jao TV Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- TV Remote Autoplay Audio Unlock Screen -->
+  <div id="unlockOverlay" class="unlock-overlay">
+    <div class="unlock-box">
+      <h1>🔊 অডিও ঘোষণা চালু করুন</h1>
+      <p>টিভিতে প্রতি ১৫ মিনিট পর পর এবং নতুন স্টপেজে ভয়েস ঘোষণা শুনতে নিচের বোতামে চাপুন।</p>
+      <button id="btnUnlockAudio" class="btn-start-tv" autofocus>
+        ▶ রিমোটের OK চাপুন / START
+      </button>
+    </div>
+  </div>
+
+  <!-- App Header -->
+  <header class="app-header">
+    <div class="brand-title">
+      <span class="logo-icon">🚌</span>
+      <div>
+        <h1>বাড়ি যাও</h1>
+      </div>
+      <span class="route-badge">বিমানবন্দর ➔ কিশোরগঞ্জ</span>
+    </div>
+
+    <div class="header-status">
+      <div id="clockDisplay" class="clock-display">--:-- --</div>
+      <div class="badge-live">
+        <span class="live-pulse"></span>
+        <span id="connectionStatus">লাইভ সংযুক্ত</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Status Cards -->
+  <main class="hero-container">
+    <!-- Current Status Card -->
+    <section class="hero-card highlight">
+      <div class="card-label">
+        <span id="vehicleIcon">🚌</span>
+        <span>বর্তমান অবস্থান</span>
+      </div>
+      <div id="currentLocationText" class="card-main-title">ঢাকা বিমানবন্দর</div>
+      <div id="statusSubtext" class="card-subtext">যাত্রা শুরুর অপেক্ষায়...</div>
+
+      <div class="metrics-row">
+        <div class="metric-pill">
+          <span class="metric-val" id="speedValue">0</span>
+          <span class="metric-unit">কিমি/ঘণ্টা গতি</span>
+        </div>
+        <div class="metric-pill">
+          <span class="metric-val" id="lastUpdatedTime">এখনই</span>
+          <span class="metric-unit">আপডেট</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Next Destination Card -->
+    <section class="hero-card">
+      <div class="card-label">
+        <span>📍</span>
+        <span>পরবর্তী স্টপেজ</span>
+      </div>
+      <div id="nextStopText" class="card-main-title">উত্তরা আজমপুর</div>
+      <div id="etaSubtext" class="card-subtext">পৌঁছাতে লাগতে পারে: ১০ মিনিট</div>
+
+      <div class="metrics-row">
+        <div class="metric-pill">
+          <span class="metric-val" id="etaMinutesValue">~10</span>
+          <span class="metric-unit">মিনিট বাকি</span>
+        </div>
+        <div class="metric-pill">
+          <span class="metric-val" id="targetClockValue">--:--</span>
+          <span class="metric-unit">সম্ভাব্য সময়</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Metro Subway Style Checkpoint Track -->
+  <section class="transit-section">
+    <div class="transit-header">
+      <h2>রুট অগ্রগতি ট্র্যাকার (৩৫টি স্টপেজ)</h2>
+      <span id="progressPercentText" style="font-size: 1.3rem; font-weight: 700; color: var(--accent-green);">০% সম্পন্ন</span>
+    </div>
+
+    <div class="track-scroll-wrapper" id="trackScrollWrapper">
+      <div class="metro-track" id="metroTrack">
+        <!-- Nodes injected by JS -->
+      </div>
+    </div>
+  </section>
+
+  <!-- TV Controls & Live Simulator Bar -->
+  <footer class="bottom-bar">
+    <div class="audio-controls">
+      <button id="btnSpeakNow" class="btn-speak-now">
+        <span>📢</span>
+        <span>এখনই ঘোষণা শুনুন</span>
+      </button>
+      <div id="speakingStatus" class="speaking-status">
+        <span>ভয়েস প্রস্তুত</span>
+      </div>
+    </div>
+
+    <div class="sim-controls">
+      <span class="sim-label">রুট টেস্ট:</span>
+      <button id="btnPrevSim" class="btn-sim">◀ পূর্ববর্তী স্টপ</button>
+      <span id="simStepLabel" style="font-weight: 700; color: #fff; min-width: 60px; text-align: center;">১ / ৩৫</span>
+      <button id="btnNextSim" class="btn-sim">পরবর্তী স্টপ ▶</button>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="config.js"></script>
+  <script src="routeData.js"></script>
+  <script src="etaEngine.js"></script>
+  <script src="audioPlayer.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

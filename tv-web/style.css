@@ -1,0 +1,447 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+:root {
+  --bg-main: #0a0e17;
+  --bg-card: #141b2d;
+  --bg-card-hover: #1e2942;
+  --accent-green: #10b981;
+  --accent-blue: #3b82f6;
+  --accent-amber: #f59e0b;
+  --accent-red: #ef4444;
+  --text-main: #ffffff;
+  --text-dim: #94a3b8;
+  --border: #263352;
+}
+
+body {
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Audio Unlock Banner Overlay */
+.unlock-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.92);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  padding: 2rem;
+  text-align: center;
+}
+
+.unlock-overlay.hidden {
+  display: none;
+}
+
+.unlock-box {
+  background: var(--bg-card);
+  border: 3px solid var(--accent-green);
+  border-radius: 24px;
+  padding: 3rem 4rem;
+  max-width: 700px;
+  box-shadow: 0 0 50px rgba(16, 185, 129, 0.3);
+}
+
+.unlock-box h1 {
+  font-size: 2.8rem;
+  margin-bottom: 1rem;
+  color: var(--accent-green);
+}
+
+.unlock-box p {
+  font-size: 1.5rem;
+  color: var(--text-dim);
+  margin-bottom: 2.5rem;
+  line-height: 1.6;
+}
+
+.btn-start-tv {
+  background: var(--accent-green);
+  color: #000;
+  font-size: 2rem;
+  font-weight: 800;
+  padding: 1.2rem 3rem;
+  border-radius: 16px;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.2s, background-color 0.2s;
+}
+
+.btn-start-tv:hover, .btn-start-tv:focus {
+  transform: scale(1.06);
+  background: #34d399;
+  outline: 4px solid #fff;
+}
+
+/* Top App Header */
+.app-header {
+  padding: 1.2rem 2.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--bg-card);
+  border-bottom: 2px solid var(--border);
+}
+
+.brand-title {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.brand-title .logo-icon {
+  font-size: 2.4rem;
+}
+
+.brand-title h1 {
+  font-size: 2.2rem;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+
+.brand-title .route-badge {
+  background: rgba(59, 130, 246, 0.2);
+  color: var(--accent-blue);
+  border: 1px solid var(--accent-blue);
+  padding: 0.3rem 0.8rem;
+  border-radius: 8px;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.header-status {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+}
+
+.clock-display {
+  font-size: 2.2rem;
+  font-weight: 800;
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge-live {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: rgba(16, 185, 129, 0.15);
+  color: var(--accent-green);
+  border: 1px solid var(--accent-green);
+  padding: 0.5rem 1.2rem;
+  border-radius: 30px;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.live-pulse {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent-green);
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0% { transform: scale(0.9); opacity: 0.8; }
+  50% { transform: scale(1.3); opacity: 1; }
+  100% { transform: scale(0.9); opacity: 0.8; }
+}
+
+/* Hero Status Cards */
+.hero-container {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 2rem;
+  padding: 2rem 2.5rem;
+}
+
+.hero-card {
+  background: var(--bg-card);
+  border: 2px solid var(--border);
+  border-radius: 24px;
+  padding: 2rem 2.5rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-card.highlight {
+  border-color: var(--accent-blue);
+  box-shadow: 0 0 30px rgba(59, 130, 246, 0.15);
+}
+
+.card-label {
+  font-size: 1.3rem;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  margin-bottom: 0.8rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.card-main-title {
+  font-size: 3.2rem;
+  font-weight: 900;
+  color: #fff;
+  line-height: 1.2;
+  margin-bottom: 1rem;
+}
+
+.card-subtext {
+  font-size: 1.6rem;
+  color: var(--accent-amber);
+  font-weight: 600;
+}
+
+.metrics-row {
+  display: flex;
+  gap: 2rem;
+  margin-top: 1.5rem;
+}
+
+.metric-pill {
+  background: rgba(255, 255, 255, 0.06);
+  padding: 0.8rem 1.4rem;
+  border-radius: 12px;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.metric-val {
+  font-size: 2.2rem;
+  font-weight: 800;
+  color: #fff;
+}
+
+.metric-unit {
+  font-size: 1.2rem;
+  color: var(--text-dim);
+}
+
+/* Transit Line Progress */
+.transit-section {
+  flex: 1;
+  padding: 1.5rem 2.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.transit-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+}
+
+.transit-header h2 {
+  font-size: 1.5rem;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.track-scroll-wrapper {
+  overflow-x: auto;
+  padding: 2.5rem 1rem 3.5rem 1rem;
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.metro-track {
+  display: flex;
+  align-items: center;
+  position: relative;
+  min-width: max-content;
+  padding: 0 2rem;
+}
+
+.track-node-wrapper {
+  display: flex;
+  align-items: center;
+}
+
+.track-line {
+  height: 6px;
+  width: 90px;
+  background: #334155;
+  transition: background-color 0.4s;
+}
+
+.track-line.passed {
+  background: var(--accent-green);
+}
+
+.track-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  cursor: pointer;
+}
+
+.node-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #1e293b;
+  border: 4px solid #64748b;
+  transition: all 0.3s;
+  z-index: 2;
+}
+
+.track-node.passed .node-dot {
+  background: var(--accent-green);
+  border-color: #059669;
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.5);
+}
+
+.track-node.current .node-dot {
+  width: 38px;
+  height: 38px;
+  background: var(--accent-blue);
+  border-color: #fff;
+  box-shadow: 0 0 25px rgba(59, 130, 246, 0.9);
+  animation: pulse-node 1.5s infinite;
+}
+
+@keyframes pulse-node {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+
+.track-node.transfer .node-dot {
+  border-color: var(--accent-amber);
+}
+
+.track-node.destination .node-dot {
+  border-color: #ec4899;
+}
+
+.node-label {
+  position: absolute;
+  top: 36px;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  white-space: nowrap;
+  text-align: center;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.track-node.current .node-label {
+  color: #fff;
+  font-size: 1.3rem;
+  font-weight: 800;
+  top: 44px;
+}
+
+.current-marker-bubble {
+  position: absolute;
+  bottom: 34px;
+  background: var(--accent-blue);
+  color: #fff;
+  font-size: 1.2rem;
+  font-weight: 800;
+  padding: 0.3rem 0.8rem;
+  border-radius: 8px;
+  white-space: nowrap;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+}
+
+/* Bottom Control & Simulation Bar */
+.bottom-bar {
+  background: var(--bg-card);
+  border-top: 2px solid var(--border);
+  padding: 1rem 2.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.audio-controls {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.btn-speak-now {
+  background: var(--accent-blue);
+  color: #fff;
+  font-size: 1.3rem;
+  font-weight: 700;
+  padding: 0.7rem 1.6rem;
+  border-radius: 12px;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  transition: transform 0.15s;
+}
+
+.btn-speak-now:hover, .btn-speak-now:focus {
+  transform: scale(1.05);
+  background: #2563eb;
+  outline: 3px solid #fff;
+}
+
+.speaking-status {
+  font-size: 1.2rem;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sim-controls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  background: rgba(255, 255, 255, 0.04);
+  padding: 0.5rem 1rem;
+  border-radius: 10px;
+}
+
+.sim-label {
+  font-size: 1.1rem;
+  color: var(--text-dim);
+}
+
+.btn-sim {
+  background: var(--border);
+  color: #fff;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.btn-sim:hover, .btn-sim:focus {
+  background: #334155;
+  outline: 2px solid var(--accent-blue);
+}

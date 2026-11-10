@@ -1,24 +1,37 @@
 {
   "expo": {
-    "name": "vNOC",
-    "slug": "vNOC-App",
+    "name": "Bari Jao",
+    "slug": "bari-jao",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "vnocapp",
-    "userInterfaceStyle": "automatic",
+    "scheme": "barijao",
+    "userInterfaceStyle": "dark",
     "ios": {
-      "icon": "./assets/images/icon.png"
+      "icon": "./assets/images/icon.png",
+      "supportsTablet": true,
+      "infoPlist": {
+        "UIBackgroundModes": ["location", "fetch"],
+        "NSLocationWhenInUseUsageDescription": "আপনার বাবার কাছে আপনার বাসের অবস্থান শেয়ার করতে লোকেশন প্রয়োজন।",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "বাসে ভ্রমণকালে ব্যাকগ্রাউন্ডে বাবার টিভিতে আপনার বাসের অবস্থান শেয়ার করতে লোকেশন প্রয়োজন।"
+      }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#FFFFFF",
+        "backgroundColor": "#0A0E17",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.reedzaman.vNOCApp"
+      "package": "com.reedzaman.barijao",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION"
+      ]
     },
     "web": {
       "output": "static",
@@ -29,7 +42,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FFFFFF",
+          "backgroundColor": "#0A0E17",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 160,
           "resizeMode": "contain"
@@ -39,12 +52,6 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    },
-    "extra": {
-      "router": {},
-      "eas": {
-        "projectId": "306474ca-bde3-4ed7-844c-61f2ce541a67"
-      }
     }
   }
 }
