@@ -21,3 +21,4 @@ export interface TrackerState {
   currentPayload: JourneyPayload | null;
   error: string | null;
 }
+

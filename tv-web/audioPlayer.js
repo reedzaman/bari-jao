@@ -173,3 +173,4 @@
 
   global.BariAudioPlayer = BariAudioPlayer;
 })(typeof window !== 'undefined' ? window : global);
+

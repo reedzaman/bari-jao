@@ -500,3 +500,4 @@ export const HOME_COORDINATES = {
   lat: 24.447334,
   lng: 90.767272,
 };
+

@@ -55,3 +55,4 @@ export async function stopJourneyInFirebase(): Promise<boolean> {
     return false;
   }
 }
+

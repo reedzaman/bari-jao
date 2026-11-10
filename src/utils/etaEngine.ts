@@ -110,3 +110,4 @@ export function analyzePosition(
     progressPercent: Math.round((closestIndex / (checkpoints.length - 1)) * 100),
   };
 }
+

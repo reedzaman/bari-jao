@@ -481,3 +481,4 @@ const ROUTE_CHECKPOINTS = [
 if (typeof window !== 'undefined') {
   window.ROUTE_CHECKPOINTS = ROUTE_CHECKPOINTS;
 }
+

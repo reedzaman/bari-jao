@@ -17,3 +17,4 @@ const BARI_CONFIG = {
 if (typeof window !== 'undefined') {
   window.BARI_CONFIG = BARI_CONFIG;
 }
+

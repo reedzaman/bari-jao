@@ -139,3 +139,4 @@ export async function stopLocationTracking(): Promise<void> {
   await stopJourneyInFirebase();
   lastPayload = null;
 }
+
