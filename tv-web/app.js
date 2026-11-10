@@ -93,9 +93,9 @@
 
     if (state.isFinalArrival) {
       vehicleIcon.textContent = '🏠';
-      statusSubtext.textContent = 'বাসায় পৌঁছানো সম্পন্ন!';
+      statusSubtext.textContent = 'বাসার কাছাকাছি চলে এসেছে';
       nextStopText.textContent = 'গন্তব্য: নিজ বাসা';
-      etaSubtext.textContent = 'দরজা খোলার প্রস্তুতি নিন!';
+      etaSubtext.textContent = 'অনুগ্রহ করে গেট খোলার প্রস্তুতি নিন!';
       etaMinutesValue.textContent = '০';
       targetClockValue.textContent = 'পৌঁছেছেন';
     } else if (state.isRickshaw) {
