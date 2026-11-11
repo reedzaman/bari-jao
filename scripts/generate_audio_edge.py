@@ -17,14 +17,14 @@ VOICE = "bn-BD-PradeepNeural" # Native Bangladeshi Male Voice
 AUDIO_ITEMS = [
     # Fixed Stems & Suffixes
     ("prefix_location", "রিদের বর্তমান অবস্থান"),
-    ("prefix_speed", "বাসের বর্তমান গতি"),
+    ("prefix_speed", "বাস এর বর্তমান গতি"),
     ("suffix_kmh", "কিলোমিটার প্রতি ঘণ্টা"),
     ("speed_stuck_jam", "বাসটি এখন জ্যামে আটকে আছে"),
     ("prefix_next_stop", "পরবর্তী স্থান"),
     ("prefix_eta_duration", "পৌঁছাতে লাগতে পারে প্রায়"),
-    ("prefix_eta_clock", "পৌঁছানোর সম্ভাব্য সময়"),
+    ("prefix_eta_clock", "পরবর্তী স্থানে পৌঁছানোর সমভাব্বো সময়"),
     ("suffix_minute", "মিনিট"),
-    ("special_gaital", "রিদ গাইটাল বাসস্ট্যান্ডে পৌঁছেছে। এখন রিকশায় বাসার উদ্দেশ্যে রওনা হয়েছে।"),
+    ("special_gaital", "রিদ গাইটাল বাসস্ট্যান্ডে পৌঁছেছে। এখন রিকশায় বাসার উদ্দেশ্যে রওনা হবে"),
     # Updated final message per user request:
     ("special_final_50m", "রিদ বাসার কাছাকাছি চলে এসেছে। অনুগ্রহ করে গেট খোলার প্রস্তুতি নিন। ধন্যবাদ।"),
     ("rikshaw_moving", "রিকশা বাসার দিকে এগোচ্ছে"),
@@ -36,7 +36,7 @@ AUDIO_ITEMS = [
     ("stop_tongi_college_gate", "টঙ্গী কলেজ গেট"),
     ("stop_tongi_boro_bari", "টঙ্গী বড় বাড়ি"),
     ("stop_board_bazar", "বোর্ড বাজার"),
-    ("stop_bhogra_bypass", "ভোগড়া বাইপাস"),
+    ("stop_bhogra_bypass", "ভোগরা বাইপাস"),
     ("stop_gazipur_chowrasta", "গাজীপুর চৌরাস্তা"),
     ("stop_shalna_mor", "শালনা মোড়"),
     ("stop_masterbari", "মাস্টারবাড়ি"),
@@ -68,7 +68,7 @@ AUDIO_ITEMS = [
 
     # Numbers (for speed & minutes)
     ("num_5", "পাঁচ"),
-    ("num_10", "দশ"),
+    ("num_10", "দোশ"),
     ("num_15", "পনেরো"),
     ("num_20", "বিশ"),
     ("num_25", "পঁচিশ"),
@@ -78,14 +78,14 @@ AUDIO_ITEMS = [
     ("num_45", "পঁয়তাল্লিশ"),
     ("num_50", "পঞ্চাশ"),
     ("num_55", "পঞ্চান্ন"),
-    ("num_60", "ষাট"),
+    ("num_60", "ষাইট"),
     ("num_70", "সত্তর"),
     ("num_80", "আশি"),
 
     # Hours (for target arrival time)
     ("hour_4", "চারটা"),
     ("hour_5", "পাঁচটা"),
-    ("hour_6", "ছয়টা"),
+    ("hour_6", "ছয় টা"),
     ("hour_7", "সাতটা"),
     ("hour_8", "আটটা"),
     ("hour_9", "নয়টা"),

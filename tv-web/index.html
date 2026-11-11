@@ -3,122 +3,267 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>বাড়ি যাও • Bari Jao TV Dashboard</title>
+  <title>Bari Jao • Dashboard</title>
   <link rel="stylesheet" href="style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Hind+Siliguri:wght@500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
 
-  <!-- TV Remote Autoplay Audio Unlock Screen -->
+  <!-- TV Autoplay Audio Unlock Modal -->
   <div id="unlockOverlay" class="unlock-overlay">
-    <div class="unlock-box">
-      <h1>🔊 অডিও ঘোষণা চালু করুন</h1>
-      <p>টিভিতে প্রতি ১৫ মিনিট পর পর এবং নতুন স্টপেজে ভয়েস ঘোষণা শুনতে নিচের বোতামে চাপুন।</p>
+    <div class="unlock-card">
+      <div style="font-size: 3.5rem; margin-bottom: 1rem;">🔊</div>
+      <h2>ভয়েস ঘোষণা চালু করুন</h2>
+      <p>টিভিতে প্রতি ১৫ মিনিট পর পর এবং প্রতিটি নতুন স্টপেজে স্বয়ংক্রিয় ভয়েস ঘোষণা শুনতে নিচের বাটনে চাপুন।</p>
       <button id="btnUnlockAudio" class="btn-start-tv" autofocus>
         ▶ রিমোটের OK চাপুন / START
       </button>
     </div>
   </div>
 
-  <!-- App Header -->
-  <header class="app-header">
-    <div class="brand-title">
-      <span class="logo-icon">🚌</span>
-      <div>
-        <h1>বাড়ি যাও</h1>
+  <!-- Master Application Floating Frame -->
+  <div class="app-container">
+    
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        <span class="logo-badge">BJ</span>
+        <span>Bari Jao</span>
       </div>
-      <span class="route-badge">বিমানবন্দর ➔ কিশোরগঞ্জ</span>
-    </div>
 
-    <div class="header-status">
-      <div id="clockDisplay" class="clock-display">--:-- --</div>
-      <div class="badge-live">
-        <span class="live-pulse"></span>
-        <span id="connectionStatus">লাইভ সংযুক্ত</span>
-      </div>
-    </div>
-  </header>
-
-  <!-- Hero Status Cards -->
-  <main class="hero-container">
-    <!-- Current Status Card -->
-    <section class="hero-card highlight">
-      <div class="card-label">
-        <span id="vehicleIcon">🚌</span>
-        <span>বর্তমান অবস্থান</span>
-      </div>
-      <div id="currentLocationText" class="card-main-title">ঢাকা বিমানবন্দর</div>
-      <div id="statusSubtext" class="card-subtext">যাত্রা শুরুর অপেক্ষায়...</div>
-
-      <div class="metrics-row">
-        <div class="metric-pill">
-          <span class="metric-val" id="speedValue">0</span>
-          <span class="metric-unit">কিমি/ঘণ্টা গতি</span>
+      <nav class="sidebar-nav">
+        <div class="nav-item active">
+          <span>📊</span>
+          <span>Dashboard</span>
         </div>
-        <div class="metric-pill">
-          <span class="metric-val" id="lastUpdatedTime">এখনই</span>
-          <span class="metric-unit">আপডেট</span>
+        <div class="nav-item" id="navLiveTrack">
+          <span>🚌</span>
+          <span>Live Journey</span>
         </div>
-      </div>
-    </section>
-
-    <!-- Next Destination Card -->
-    <section class="hero-card">
-      <div class="card-label">
-        <span>📍</span>
-        <span>পরবর্তী স্টপেজ</span>
-      </div>
-      <div id="nextStopText" class="card-main-title">উত্তরা আজমপুর</div>
-      <div id="etaSubtext" class="card-subtext">পৌঁছাতে লাগতে পারে: ১০ মিনিট</div>
-
-      <div class="metrics-row">
-        <div class="metric-pill">
-          <span class="metric-val" id="etaMinutesValue">~10</span>
-          <span class="metric-unit">মিনিট বাকি</span>
+        <div class="nav-item" id="navCheckpoints">
+          <span>📍</span>
+          <span>Checkpoints</span>
         </div>
-        <div class="metric-pill">
-          <span class="metric-val" id="targetClockValue">--:--</span>
-          <span class="metric-unit">সম্ভাব্য সময়</span>
+        <div class="nav-item" id="navVoice">
+          <span>🔊</span>
+          <span>Voice Audio</span>
+        </div>
+        <div class="nav-item" id="navSettings">
+          <span>⚙️</span>
+          <span>Settings</span>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-avatar">👴</div>
+        <div class="user-info">
+          <span class="user-name">Dad's TV</span>
+          <span class="user-role">Living Room Display</span>
         </div>
       </div>
-    </section>
-  </main>
+    </aside>
 
-  <!-- Metro Subway Style Checkpoint Track -->
-  <section class="transit-section">
-    <div class="transit-header">
-      <h2>রুট অগ্রগতি ট্র্যাকার (৩৫টি স্টপেজ)</h2>
-      <span id="progressPercentText" style="font-size: 1.3rem; font-weight: 700; color: var(--accent-green);">০% সম্পন্ন</span>
-    </div>
+    <!-- Main Workspace -->
+    <main class="main-workspace">
 
-    <div class="track-scroll-wrapper" id="trackScrollWrapper">
-      <div class="metro-track" id="metroTrack">
-        <!-- Nodes injected by JS -->
+      <!-- Top Header -->
+      <header class="workspace-header">
+        <div class="header-titles">
+          <h1>Dashboard</h1>
+          <p>বিমানবন্দর ➔ কিশোরগঞ্জ লাইভ হাইওয়ে ট্র্যাকার</p>
+        </div>
+
+        <div class="header-right">
+          <div id="clockDisplay" class="clock-pill">--:--:--</div>
+          <div class="live-badge-top">
+            <span class="live-dot"></span>
+            <span id="connectionStatus">Live Online</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Dashboard Grid -->
+      <div class="dashboard-grid">
+
+        <!-- Left Column (Stats + Dark Route Chart + 3 Bottom Cards) -->
+        <div class="left-column">
+
+          <!-- Row 1: Top Stat Cards -->
+          <div class="top-stats-row">
+            
+            <!-- Card 1: Current Location (Total Balance style) -->
+            <div class="stat-card-white">
+              <div class="stat-header">
+                <span class="stat-label">Current Location</span>
+                <span class="pill-tag pill-green" id="statusPill">
+                  <span class="live-dot"></span>
+                  <span id="statusPillText">স্বাভাবিক চলছে</span>
+                </span>
+              </div>
+              <div class="stat-main-title" id="currentLocationText">
+                ঢাকা বিমানবন্দর
+              </div>
+              <div class="stat-split-footer">
+                <div class="split-item">
+                  <span class="split-label">গতি:</span>
+                  <span class="split-val" id="speedValue">0 কিমি/ঘণ্টা</span>
+                </div>
+                <div class="split-item">
+                  <span class="split-label">ধরন:</span>
+                  <span class="split-val" id="stoppageTypeVal">যাত্রার শুরু</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 2: Next Checkpoint (Total Savings style) -->
+            <div class="stat-card-white">
+              <div class="stat-header">
+                <span class="stat-label">Next Checkpoint</span>
+                <span class="pill-tag pill-blue" id="etaBadgeText">~১০ মিনিট বাকি</span>
+              </div>
+              <div class="stat-main-title" id="nextStopText">
+                উত্তরা আজমপুর
+              </div>
+              <div class="stat-split-footer">
+                <div class="split-item">
+                  <span class="split-label">দূরত্ব:</span>
+                  <span class="split-val" id="distToNextVal">১.৮৬ কিমি</span>
+                </div>
+                <div class="split-item">
+                  <span class="split-label">স্ট্যাটাস:</span>
+                  <span class="split-val" id="trafficDensityVal">Low Traffic</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Row 2: Dark Statistics Card (Transit Route Visual Track) -->
+          <div class="dark-route-card">
+            <div class="route-card-header">
+              <h3>Route Live Progress</h3>
+              <span class="route-filter-badge" id="routeProgressBadge">৩৫টি চেকপয়েন্ট • ০% সম্পন্ন</span>
+            </div>
+
+            <!-- Dark Track -->
+            <div class="dark-track-wrapper" id="trackScrollWrapper">
+              <div class="dark-metro-track" id="darkMetroTrack">
+                <!-- Injected by JavaScript -->
+              </div>
+            </div>
+
+            <div class="route-card-footer">
+              <span id="routeDistanceCoveredText">০.০ কিমি অতিক্রান্ত</span>
+              <span id="speakingStatus" style="color: #38bdf8;">ভয়েস প্রস্তুত</span>
+              <span id="routeDistanceRemainingText">৯৬.৪ কিমি বাকি</span>
+            </div>
+          </div>
+
+          <!-- Row 3: Bottom 3 Colored Cards -->
+          <div class="bottom-cards-row">
+
+            <!-- Card 1: Lilac Goal Card -->
+            <div class="card-lilac-goal">
+              <div class="goal-header">
+                <h4>Goals</h4>
+                <span style="font-size: 0.8rem; font-weight: 700; color: #4338ca;">কিশোরগঞ্জ বাড়ি</span>
+              </div>
+              <div class="goal-body">
+                <div class="goal-icon-circle" id="goalVehicleIcon">🚌</div>
+                <div class="goal-stat-text">
+                  <span class="goal-pct" id="goalPercentText">০% Reached</span>
+                  <div class="goal-bar-bg">
+                    <div class="goal-bar-fill" id="goalBarFill" style="width: 0%;"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 2: Peach Traffic Card -->
+            <div class="card-peach-traffic">
+              <div class="traffic-header">
+                <h4>Road Conditions</h4>
+              </div>
+              <div class="traffic-bars-list">
+                <div class="traffic-item">
+                  <span class="traffic-name">Highway</span>
+                  <div class="traffic-track">
+                    <div class="traffic-fill" style="width: 65%;"></div>
+                  </div>
+                  <span>65%</span>
+                </div>
+                <div class="traffic-item">
+                  <span class="traffic-name">Traffic</span>
+                  <div class="traffic-track">
+                    <div class="traffic-fill" style="width: 20%; background: #ea580c;"></div>
+                  </div>
+                  <span>20%</span>
+                </div>
+                <div class="traffic-item">
+                  <span class="traffic-name">Town</span>
+                  <div class="traffic-track">
+                    <div class="traffic-fill" style="width: 15%; background: #9a3412;"></div>
+                  </div>
+                  <span>15%</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 3: Dark Quick Controls Card -->
+            <div class="card-dark-actions">
+              <div class="actions-header">
+                <h4>Quick Controls</h4>
+              </div>
+              <div class="action-buttons-row">
+                <button id="btnSpeakNow" class="action-circle-btn primary" title="ঘোষণা শুনুন">
+                  <div class="btn-icon-bubble">📢</div>
+                  <span>ঘোষণা</span>
+                </button>
+                <button id="btnPrevSim" class="action-circle-btn" title="পূর্ববর্তী স্টপ">
+                  <div class="btn-icon-bubble">◀</div>
+                  <span>আগের স্টপ</span>
+                </button>
+                <button id="btnNextSim" class="action-circle-btn" title="পরবর্তী স্টপ">
+                  <div class="btn-icon-bubble">▶</div>
+                  <span>পরের স্টপ</span>
+                </button>
+                <button id="btnResetTrip" class="action-circle-btn" title="শুরুতে যান">
+                  <div class="btn-icon-bubble">🔄</div>
+                  <span>রিসেট</span>
+                </button>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+
+        <!-- Right Column: Checkpoints List (Transactions Style in Screenshot) -->
+        <aside class="right-column-card">
+          <div class="tx-header">
+            <h3>Checkpoints</h3>
+            <span style="font-size: 0.8rem; color: #64748b; font-weight: 600;" id="stopIndexCounter">১ / ৩৫</span>
+          </div>
+
+          <div class="tx-tabs">
+            <span class="tx-tab active" id="tabAll">All (৩৫)</span>
+            <span class="tx-tab" id="tabBus">Highway Bus</span>
+            <span class="tx-tab" id="tabRickshaw">Town Rickshaw</span>
+          </div>
+
+          <!-- Scrollable List of Checkpoints -->
+          <div class="checkpoints-scroll-list" id="checkpointsList">
+            <!-- Injected by JavaScript -->
+          </div>
+        </aside>
+
       </div>
-    </div>
-  </section>
 
-  <!-- TV Controls & Live Simulator Bar -->
-  <footer class="bottom-bar">
-    <div class="audio-controls">
-      <button id="btnSpeakNow" class="btn-speak-now">
-        <span>📢</span>
-        <span>এখনই ঘোষণা শুনুন</span>
-      </button>
-      <div id="speakingStatus" class="speaking-status">
-        <span>ভয়েস প্রস্তুত</span>
-      </div>
-    </div>
+    </main>
 
-    <div class="sim-controls">
-      <span class="sim-label">রুট টেস্ট:</span>
-      <button id="btnPrevSim" class="btn-sim">◀ পূর্ববর্তী স্টপ</button>
-      <span id="simStepLabel" style="font-weight: 700; color: #fff; min-width: 60px; text-align: center;">১ / ৩৫</span>
-      <button id="btnNextSim" class="btn-sim">পরবর্তী স্টপ ▶</button>
-    </div>
-  </footer>
+  </div>
 
   <!-- Scripts -->
   <script src="config.js"></script>
@@ -128,4 +273,3 @@
   <script src="app.js"></script>
 </body>
 </html>
-

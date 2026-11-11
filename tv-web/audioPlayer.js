@@ -1,4 +1,4 @@
-// Gapless Audio Announcement Engine for Bari Jao TV Dashboard
+// Gapless Audio Announcement Engine for Bari Jao (Simplified Natural Phrases)
 (function (global) {
   'use strict';
 
@@ -7,13 +7,12 @@
       this.audioQueue = [];
       this.isPlaying = false;
       this.isUnlocked = false;
-      this.audioCache = new Map();
       this.currentAudio = null;
       this.onStatusChange = null;
     }
 
     /**
-     * Unlock audio on TV browser (must be called from user click / remote OK button)
+     * Unlock audio on TV browser (user click / remote OK button)
      */
     async unlock() {
       try {
@@ -25,7 +24,6 @@
           }
         }
         this.isUnlocked = true;
-        // Play welcome chime
         await this.playChimeOnly();
         return true;
       } catch (e) {
@@ -40,7 +38,12 @@
     }
 
     /**
-     * Build the audio clip sequence based on journey state
+     * Build the audio clip sequence based on journey state:
+     * - "Reed er bortoman obosthan" + stop name
+     * - "Poroborti sthan" + stop name
+     * - "Pouchate shomoy lagte pare pray <X> minute" (single continuous clip)
+     * - "Bus er bortoman goti <X> kilometer proti ghonta" (single continuous clip)
+     * - Clock time completely discarded
      */
     buildSequence(state) {
       if (!state) return [];
@@ -59,7 +62,6 @@
       }
 
       // 3. Rickshaw Phase (Inside Kishoreganj town)
-      // "Time estimation and speed is not necessary afterward. Just the location will be told."
       if (state.isRickshaw) {
         clips.push('prefix_location.mp3');
         clips.push(`${state.currentCheckpoint.audioId}.mp3`);
@@ -68,40 +70,31 @@
       }
 
       // 4. Highway Bus Phase
-      // Sentence 1: Location
+      // Sentence 1: Location ("রিদের বর্তমান অবস্থান" + স্টপেজ নাম)
       clips.push('prefix_location.mp3');
       clips.push(`${state.currentCheckpoint.audioId}.mp3`);
 
-      // Sentence 2: Speed / Traffic status
+      // Sentence 2: Speed (সম্পূর্ণ একটি বাক্য: "বাসের বর্তমান গতি ... কিলোমিটার প্রতি ঘণ্টা" বা "বাসটি এখন জ্যামে আটকে আছে")
       if (state.isStuckInJam) {
-        clips.push('speed_stuck_jam.mp3');
+        clips.push('speed_jam.mp3');
       } else {
-        const speedVal = state.audioRoundedSpeed || 30;
-        clips.push('prefix_speed.mp3');
-        clips.push(`num_${speedVal}.mp3`);
-        clips.push('suffix_kmh.mp3');
+        const speedBucket = state.audioRoundedSpeed || 30;
+        clips.push(`speed_${speedBucket}.mp3`);
       }
 
-      // Sentence 3: Next Stop
+      // Sentence 3: Next Stop ("পরবর্তী স্থান" + স্টপেজ নাম)
       if (state.nextCheckpoint) {
         clips.push('prefix_next_stop.mp3');
         clips.push(`${state.nextCheckpoint.audioId}.mp3`);
       }
 
-      // Sentence 4: Estimated Duration to Next Stop
+      // Sentence 4: Estimated Duration to Next Stop (সম্পূর্ণ একটি বাক্য: "পৌঁছাতে সময় লাগতে পারে প্রায় ... মিনিট")
       if (state.audioRoundedMinutes) {
-        clips.push('prefix_eta_duration.mp3');
-        clips.push(`num_${state.audioRoundedMinutes}.mp3`);
-        clips.push('suffix_minute.mp3');
+        const etaBucket = state.audioRoundedMinutes;
+        clips.push(`eta_${etaBucket}.mp3`);
       }
 
-      // Sentence 5: Target Clock Time
-      if (state.targetClockHour && state.targetClockMinute) {
-        clips.push('prefix_eta_clock.mp3');
-        clips.push(`hour_${state.targetClockHour}.mp3`);
-        clips.push(`num_${state.targetClockMinute}.mp3`);
-        clips.push('suffix_minute.mp3');
-      }
+      // Notice: Target Clock Time is completely removed per user instruction.
 
       return clips;
     }
@@ -151,11 +144,11 @@
         audio.onerror = (e) => {
           console.warn(`Audio load error on ${url}`, e);
           this.currentAudio = null;
-          resolve(); // don't freeze the sequence on missing clip
+          resolve();
         };
 
         audio.play().catch((e) => {
-          console.warn(`Autoplay blocked or play failed: ${url}`, e);
+          console.warn(`Autoplay blocked: ${url}`, e);
           resolve();
         });
       });
@@ -173,4 +166,3 @@
 
   global.BariAudioPlayer = BariAudioPlayer;
 })(typeof window !== 'undefined' ? window : global);
-

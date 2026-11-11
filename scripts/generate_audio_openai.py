@@ -25,7 +25,7 @@ MODEL = os.environ.get("OPENAI_MODEL", "tts-1-hd") # Studio HD quality
 AUDIO_ITEMS = [
     # Fixed Stems & Suffixes
     ("prefix_location", "রিদের বর্তমান অবস্থান"),
-    ("prefix_speed", "বাসের বর্তমান গতি"),
+    ("prefix_speed", "বাস এর বর্তমান গতি"),
     ("suffix_kmh", "কিলোমিটার প্রতি ঘণ্টা"),
     ("speed_stuck_jam", "বাসটি এখন জ্যামে আটকে আছে"),
     ("prefix_next_stop", "পরবর্তী স্থান"),
@@ -93,7 +93,7 @@ AUDIO_ITEMS = [
     # Hours (for target arrival time)
     ("hour_4", "চারটা"),
     ("hour_5", "পাঁচটা"),
-    ("hour_6", "ছয়টা"),
+    ("hour_6", "Choy টা"),
     ("hour_7", "সাতটা"),
     ("hour_8", "আটটা"),
     ("hour_9", "নয়টা"),
@@ -152,3 +152,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
