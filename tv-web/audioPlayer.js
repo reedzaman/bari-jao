@@ -56,7 +56,7 @@
       }
 
       // 2. Gaital Bus Stand (Transit switch from Bus to Rickshaw)
-      if (state.closestIndex === 28) {
+      if (state.isGaital || (state.currentCheckpoint && state.currentCheckpoint.id === 'gaital_bus_stand')) {
         clips.push('special_gaital.mp3');
         return clips;
       }

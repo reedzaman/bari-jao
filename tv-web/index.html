@@ -23,24 +23,7 @@
     </div>
   </div>
 
-  <!-- Minimal Top Header Bar -->
-  <header class="app-header">
-    <div class="brand-wrapper">
-      <span style="font-size: 1.8rem;">🚌</span>
-      <span class="brand-title">বাড়ি যাও</span>
-      <span class="route-pill">বিমানবন্দর ➔ কিশোরগঞ্জ (৩৪টি স্টপেজ)</span>
-    </div>
-
-    <div class="header-right">
-      <div id="clockDisplay" class="clock-display">--:--:--</div>
-      <div class="live-badge">
-        <span class="pulse-dot"></span>
-        <span id="connectionStatus">লাইভ সংযুক্ত</span>
-      </div>
-    </div>
-  </header>
-
-  <!-- Main Clean White Content Area -->
+  <!-- Main Clean White Content Area (No Topbar) -->
   <main class="main-content">
 
     <!-- Centered Hero Status Section -->
@@ -52,7 +35,7 @@
         <!-- Speed / Jam Badge -->
         <div class="status-badge badge-speed" id="speedBadge">
           <span id="speedIcon">⚡</span>
-          <span id="speedValue">৩৫ কিমি/ঘণ্টা</span>
+          <span id="speedValue">৪০ কিমি/ঘণ্টা</span>
         </div>
 
         <!-- Next Checkpoint & ETA Badge -->
@@ -68,7 +51,7 @@
     <!-- Central Stage: Stationary Centered Bus with Moving Track -->
     <section class="track-stage-container">
       
-      <!-- Bus Image Anchor (Stays still at the center of the screen) -->
+      <!-- Bus Image Anchor (Stays still at the exact horizontal center) -->
       <div class="centered-bus-anchor">
         <img id="busImage" src="assets/img/bus.png" class="bus-image bus-moving" alt="Live Bus">
         <div class="bus-ground-shadow"></div>
@@ -111,15 +94,19 @@
           <span id="speakBtnText">ঘোষণা শুনুন</span>
         </button>
 
+        <button id="btnAutoDrive" class="btn-ctrl btn-auto active" title="গতির সাথে স্বয়ংক্রিয়ভাবে চলুন">
+          <span id="autoIcon">⏸</span>
+          <span id="autoText">অটো চলমান (৫০x)</span>
+        </button>
+
+        <button id="btnToggleJam" class="btn-ctrl btn-jam" title="ট্রাফিক জ্যাম সিমুলেশন চালু/বন্ধ করুন">
+          <span id="jamIcon">🚦</span>
+          <span id="jamText">জ্যাম সিমুলেশন</span>
+        </button>
+
         <button id="btnPrevSim" class="btn-ctrl" title="পূর্ববর্তী স্টপ">
           <span>◀</span>
           <span>আগের স্টপ</span>
-        </button>
-
-        <!-- Traffic Jam Simulation Stop Button -->
-        <button id="btnToggleJam" class="btn-ctrl btn-jam" title="ট্রাফিক জ্যাম সিমুলেশন চালু/বন্ধ করুন">
-          <span id="jamIcon">🛑</span>
-          <span id="jamText">জ্যাম সিমুলেশন</span>
         </button>
 
         <button id="btnNextSim" class="btn-ctrl" title="পরবর্তী স্টপ">
