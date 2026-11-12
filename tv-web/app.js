@@ -1,4 +1,4 @@
-// Modern Dashboard Controller for Bari Jao (Plutus UI Layout)
+// Minimalist Controller for Bari Jao (34 Checkpoints & Centered Bus Mechanics)
 (function () {
   'use strict';
 
@@ -7,144 +7,149 @@
   let lastAnnouncedIndex = -1;
   let autoAnnounceTimer = null;
   let lastState = null;
-  let currentFilter = 'all'; // 'all', 'bus', 'rickshaw'
+  let isJamSimulated = false;
+
+  const NODE_SPACING = 180; // Distance in px between checkpoints on moving track
 
   // DOM Elements
   const unlockOverlay = document.getElementById('unlockOverlay');
   const btnUnlockAudio = document.getElementById('btnUnlockAudio');
   const clockDisplay = document.getElementById('clockDisplay');
   const connectionStatus = document.getElementById('connectionStatus');
-  const statusPillText = document.getElementById('statusPillText');
   const currentLocationText = document.getElementById('currentLocationText');
+  const speedBadge = document.getElementById('speedBadge');
+  const speedIcon = document.getElementById('speedIcon');
   const speedValue = document.getElementById('speedValue');
-  const stoppageTypeVal = document.getElementById('stoppageTypeVal');
+  const nextBadge = document.getElementById('nextBadge');
   const nextStopText = document.getElementById('nextStopText');
-  const etaBadgeText = document.getElementById('etaBadgeText');
-  const distToNextVal = document.getElementById('distToNextVal');
-  const trafficDensityVal = document.getElementById('trafficDensityVal');
-  const routeProgressBadge = document.getElementById('routeProgressBadge');
-  const routeDistanceCoveredText = document.getElementById('routeDistanceCoveredText');
-  const routeDistanceRemainingText = document.getElementById('routeDistanceRemainingText');
-  const speakingStatus = document.getElementById('speakingStatus');
-  const goalPercentText = document.getElementById('goalPercentText');
-  const goalBarFill = document.getElementById('goalBarFill');
-  const goalVehicleIcon = document.getElementById('goalVehicleIcon');
-  const stopIndexCounter = document.getElementById('stopIndexCounter');
-  const darkMetroTrack = document.getElementById('darkMetroTrack');
-  const trackScrollWrapper = document.getElementById('trackScrollWrapper');
-  const checkpointsList = document.getElementById('checkpointsList');
+  const etaText = document.getElementById('etaText');
+  const busImage = document.getElementById('busImage');
+  const movingTrackStrip = document.getElementById('movingTrackStrip');
+  const progressPercentageText = document.getElementById('progressPercentageText');
+  const progressTrackFill = document.getElementById('progressTrackFill');
+  const distCoveredText = document.getElementById('distCoveredText');
+  const distRemainingText = document.getElementById('distRemainingText');
   const btnSpeakNow = document.getElementById('btnSpeakNow');
+  const speakBtnText = document.getElementById('speakBtnText');
   const btnPrevSim = document.getElementById('btnPrevSim');
   const btnNextSim = document.getElementById('btnNextSim');
+  const btnToggleJam = document.getElementById('btnToggleJam');
+  const jamIcon = document.getElementById('jamIcon');
+  const jamText = document.getElementById('jamText');
+  const simCounter = document.getElementById('simCounter');
   const btnResetTrip = document.getElementById('btnResetTrip');
-  const tabAll = document.getElementById('tabAll');
-  const tabBus = document.getElementById('tabBus');
-  const tabRickshaw = document.getElementById('tabRickshaw');
 
   function init() {
-    renderDarkTrack();
-    renderCheckpointsList();
+    renderMovingTrack();
     startClock();
     setupEventListeners();
     updateUIForIndex(currentSimIndex, 35);
     startPollingOrSimulation();
   }
 
-  // Render the horizontal metro line in the dark statistics card
-  function renderDarkTrack() {
-    darkMetroTrack.innerHTML = '';
+  // Render the horizontal moving track with all 34 checkpoints
+  function renderMovingTrack() {
+    movingTrackStrip.innerHTML = '';
     const checkpoints = window.ROUTE_CHECKPOINTS || [];
 
     checkpoints.forEach((cp, idx) => {
       const seg = document.createElement('div');
-      seg.className = 'track-seg';
+      seg.className = 'track-segment';
+      seg.id = `track-seg-${idx}`;
 
       const node = document.createElement('div');
-      node.className = 'track-node-dark';
-      node.id = `dark-node-${idx}`;
-      node.onclick = () => updateUIForIndex(idx, idx < 28 ? 40 : 12);
+      node.className = `checkpoint-node ${cp.mode === 'transit_switch' ? 'transfer' : ''} ${cp.mode === 'arrival' ? 'destination' : ''}`;
+      node.id = `cp-node-${idx}`;
+      node.onclick = () => updateUIForIndex(idx, isJamSimulated ? 0 : (idx < 27 ? 40 : 12));
 
-      const circ = document.createElement('div');
-      circ.className = 'node-circ';
+      const pin = document.createElement('div');
+      pin.className = 'node-pin';
 
       const label = document.createElement('div');
-      label.className = 'node-name-dark';
+      label.className = 'node-label-name';
       label.textContent = cp.banglaName;
 
-      node.appendChild(circ);
+      node.appendChild(pin);
       node.appendChild(label);
       seg.appendChild(node);
 
       if (idx < checkpoints.length - 1) {
-        const line = document.createElement('div');
-        line.className = 'track-connector';
-        line.id = `dark-line-${idx}`;
-        seg.appendChild(line);
+        const road = document.createElement('div');
+        road.className = 'road-line';
+        road.id = `road-line-${idx}`;
+        road.style.width = `${NODE_SPACING}px`;
+        seg.appendChild(road);
       }
 
-      darkMetroTrack.appendChild(seg);
+      movingTrackStrip.appendChild(seg);
     });
   }
 
-  // Render the right-column list (Transactions style)
-  function renderCheckpointsList() {
-    checkpointsList.innerHTML = '';
-    const checkpoints = window.ROUTE_CHECKPOINTS || [];
-
-    checkpoints.forEach((cp, idx) => {
-      // Filter logic
-      if (currentFilter === 'bus' && idx >= 29) return;
-      if (currentFilter === 'rickshaw' && idx < 28) return;
-
-      const row = document.createElement('div');
-      row.className = `tx-row ${idx === currentSimIndex ? 'active' : ''}`;
-      row.id = `tx-row-${idx}`;
-      row.onclick = () => updateUIForIndex(idx, idx < 28 ? 40 : 12);
-
-      const isRickshaw = idx >= 28;
-      const isDestination = idx === checkpoints.length - 1;
-      const iconClass = isDestination ? 'icon-orange' : (isRickshaw ? 'icon-teal' : 'icon-purple');
-      const iconChar = isDestination ? '🏠' : (isRickshaw ? '🛺' : '🚌');
-
-      let badgeHtml = '';
-      if (idx < currentSimIndex) {
-        badgeHtml = '<span class="tx-badge badge-passed">✓ সম্পন্ন</span>';
-      } else if (idx === currentSimIndex) {
-        badgeHtml = '<span class="tx-badge badge-current">● এখন এখানে</span>';
-      } else {
-        badgeHtml = `<span class="tx-badge badge-upcoming">${cp.distanceToNextKm} কিমি</span>`;
-      }
-
-      row.innerHTML = `
-        <div class="tx-left">
-          <div class="tx-icon-circle ${iconClass}">${iconChar}</div>
-          <div class="tx-details">
-            <span class="tx-title">${cp.banglaName}</span>
-            <span class="tx-sub">${cp.trafficDensity} Traffic • ${cp.checkpointType}</span>
-          </div>
-        </div>
-        <div class="tx-right">
-          ${badgeHtml}
-        </div>
-      `;
-
-      checkpointsList.appendChild(row);
-    });
+  // Shift track so current checkpoint aligns directly under centered bus
+  function alignTrackToCenter(index) {
+    const targetX = index * NODE_SPACING;
+    movingTrackStrip.style.transform = `translateX(calc(50vw - ${targetX}px))`;
   }
 
-  // Update UI and trigger metrics
+  // Update UI and calculate metrics for checkpoint index
   function updateUIForIndex(index, speedKmh = 35) {
     const checkpoints = window.ROUTE_CHECKPOINTS || [];
     if (index < 0 || index >= checkpoints.length) return;
 
     currentSimIndex = index;
-    stopIndexCounter.textContent = `${index + 1} / ${checkpoints.length}`;
+    simCounter.textContent = `${index + 1} / ${checkpoints.length}`;
 
     const cp = checkpoints[index];
-    const state = window.EtaEngine.analyzePosition(cp.lat, cp.lng, speedKmh, checkpoints);
+    const effectiveSpeed = isJamSimulated ? 0 : speedKmh;
+    const state = window.EtaEngine.analyzePosition(cp.lat, cp.lng, effectiveSpeed, checkpoints, isJamSimulated);
     lastState = state;
 
-    // Calculate cumulative distances
+    // 1. Shift the moving track under the centered bus
+    alignTrackToCenter(index);
+
+    // 2. Bus Bumping Animation vs Still
+    // "When the speed isn't zero meaning the bus isn't stationary, the bus should show a slight animation of bumping"
+    if (state.currentSpeedKmh > 0 && !state.isStuckInJam) {
+      busImage.className = 'bus-image bus-moving';
+    } else {
+      busImage.className = 'bus-image bus-stationary';
+    }
+
+    // 3. Current Location Header
+    currentLocationText.textContent = cp.banglaName;
+
+    // 4. Speed & Jam Status Badge
+    if (state.isStuckInJam) {
+      speedBadge.className = 'status-badge badge-speed jammed';
+      speedIcon.textContent = '🛑';
+      speedValue.textContent = 'বাসটি এখন জ্যামে আটকে আছে';
+    } else if (state.isRickshaw) {
+      speedBadge.className = 'status-badge badge-speed';
+      speedIcon.textContent = '🛺';
+      speedValue.textContent = 'রিকশায় বাসার দিকে এগোচ্ছে';
+    } else {
+      speedBadge.className = 'status-badge badge-speed';
+      speedIcon.textContent = '⚡';
+      speedValue.textContent = `${state.currentSpeedKmh} কিমি/ঘণ্টা গতি`;
+    }
+
+    // 5. Next Stop Badge
+    if (state.isFinalArrival) {
+      nextBadge.style.display = 'inline-flex';
+      nextBadge.innerHTML = '<span>🏠 গন্তব্য: </span><strong style="margin-left: 4px;">নিজ বাসা (৫০ মিটার বাকি)</strong> • <span>গেট খোলার প্রস্তুতি নিন</span>';
+    } else if (state.nextCheckpoint) {
+      nextBadge.style.display = 'inline-flex';
+      nextStopText.textContent = state.nextCheckpoint.banglaName;
+      if (state.isRickshaw) {
+        etaText.textContent = `${cp.distanceToNextKm} কিমি বাকি`;
+      } else {
+        etaText.textContent = `~${state.estimatedMinutesToNext || 5} মিনিট বাকি`;
+      }
+    } else {
+      nextBadge.style.display = 'none';
+    }
+
+    // 6. Cumulative Distance & Overall Progress
     let coveredKm = 0;
     for (let i = 0; i < index; i++) {
       coveredKm += checkpoints[i].distanceToNextKm;
@@ -153,49 +158,15 @@
     checkpoints.forEach(c => totalKm += c.distanceToNextKm);
     const remKm = Math.max(0, totalKm - coveredKm);
 
-    // Update Top Stat Cards
-    currentLocationText.textContent = cp.banglaName;
-    stoppageTypeVal.textContent = cp.checkpointType;
+    progressPercentageText.textContent = `${state.progressPercent}% সম্পন্ন`;
+    progressTrackFill.style.width = `${state.progressPercent}%`;
+    distCoveredText.textContent = `${coveredKm.toFixed(1)} কিমি সম্পন্ন`;
+    distRemainingText.textContent = `${remKm.toFixed(1)} কিমি বাকি`;
 
-    if (state.isFinalArrival) {
-      statusPillText.textContent = 'বাসায় পৌঁছানো সম্পন্ন!';
-      speedValue.textContent = '--';
-      nextStopText.textContent = 'গন্তব্য: নিজ বাসা';
-      etaBadgeText.textContent = 'গেট খোলার প্রস্তুতি নিন!';
-      distToNextVal.textContent = '০ কিমি';
-      trafficDensityVal.textContent = 'পৌঁছেছেন';
-      goalVehicleIcon.textContent = '🏠';
-    } else if (state.isRickshaw) {
-      statusPillText.textContent = 'রিকশায় আসছে';
-      speedValue.textContent = '১০-১৫ কিমি/ঘণ্টা';
-      nextStopText.textContent = state.nextCheckpoint ? state.nextCheckpoint.banglaName : '--';
-      etaBadgeText.textContent = 'কিশোরগঞ্জ শহর';
-      distToNextVal.textContent = `${cp.distanceToNextKm} কিমি`;
-      trafficDensityVal.textContent = 'শহুরে রিকশা';
-      goalVehicleIcon.textContent = '🛺';
-    } else {
-      statusPillText.textContent = state.isStuckInJam ? 'জ্যামে আটকে আছে' : 'স্বাভাবিক চলছে';
-      speedValue.textContent = `${state.currentSpeedKmh} কিমি/ঘণ্টা`;
-      nextStopText.textContent = state.nextCheckpoint ? state.nextCheckpoint.banglaName : '--';
-      etaBadgeText.textContent = `~${state.estimatedMinutesToNext || 5} মিনিট বাকি`;
-      distToNextVal.textContent = `${cp.distanceToNextKm} কিমি`;
-      trafficDensityVal.textContent = `${cp.trafficDensity} Traffic`;
-      goalVehicleIcon.textContent = '🚌';
-    }
-
-    // Update Dark Route Chart Footer & Header
-    routeProgressBadge.textContent = `৩৫টি চেকপয়েন্ট • ${state.progressPercent}% সম্পন্ন`;
-    routeDistanceCoveredText.textContent = `${coveredKm.toFixed(1)} কিমি অতিক্রান্ত`;
-    routeDistanceRemainingText.textContent = `${remKm.toFixed(1)} কিমি বাকি`;
-
-    // Update Lilac Goal Card
-    goalPercentText.textContent = `${state.progressPercent}% Reached`;
-    goalBarFill.style.width = `${state.progressPercent}%`;
-
-    // Update Dark Subway Track nodes
+    // 7. Update Track Milestone Colors
     checkpoints.forEach((_, idx) => {
-      const nodeEl = document.getElementById(`dark-node-${idx}`);
-      const lineEl = document.getElementById(`dark-line-${idx}`);
+      const nodeEl = document.getElementById(`cp-node-${idx}`);
+      const lineEl = document.getElementById(`road-line-${idx}`);
 
       if (nodeEl) {
         nodeEl.classList.remove('passed', 'current');
@@ -211,21 +182,7 @@
       }
     });
 
-    // Auto-scroll the dark track
-    const currentNode = document.getElementById(`dark-node-${index}`);
-    if (currentNode && trackScrollWrapper) {
-      const offset = currentNode.offsetLeft - (trackScrollWrapper.clientWidth / 2) + 40;
-      trackScrollWrapper.scrollTo({ left: Math.max(0, offset), behavior: 'smooth' });
-    }
-
-    // Update Right Checkpoints List active row
-    renderCheckpointsList();
-    const activeRow = document.getElementById(`tx-row-${index}`);
-    if (activeRow) {
-      activeRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
-
-    // Automatic announcement on entering a new stop
+    // 8. Auto voice announcement on entering new stop
     if (audioPlayer.isUnlocked && lastAnnouncedIndex !== index) {
       lastAnnouncedIndex = index;
       triggerAnnouncement();
@@ -236,12 +193,12 @@
   async function triggerAnnouncement() {
     if (!lastState) return;
     const clips = audioPlayer.buildSequence(lastState);
-    console.log('Playing natural announcement sequence:', clips);
+    console.log('Playing voice clips:', clips);
     await audioPlayer.playClipSequence(clips);
   }
 
   function setupEventListeners() {
-    // Unlock Audio Overlay
+    // Unlock Audio Overlay (remote OK button click)
     btnUnlockAudio.addEventListener('click', async () => {
       await audioPlayer.unlock();
       unlockOverlay.classList.add('hidden');
@@ -255,53 +212,53 @@
 
     audioPlayer.onStatusChange = (isPlaying) => {
       if (isPlaying) {
-        speakingStatus.innerHTML = '<span style="color: #4ade80;">🔊 ঘোষণা বাজছে...</span>';
+        speakBtnText.textContent = 'ঘোষণা বাজছে...';
+        btnSpeakNow.style.opacity = '0.7';
       } else {
-        speakingStatus.innerHTML = '<span>ভয়েস প্রস্তুত</span>';
+        speakBtnText.textContent = 'ঘোষণা শুনুন';
+        btnSpeakNow.style.opacity = '1';
       }
     };
 
-    // Quick Simulation Controls
+    // Traffic Jam Simulation Toggle Button
+    btnToggleJam.addEventListener('click', () => {
+      isJamSimulated = !isJamSimulated;
+      if (isJamSimulated) {
+        btnToggleJam.classList.add('active');
+        jamIcon.textContent = '🛑';
+        jamText.textContent = 'জ্যাম চালু আছে';
+      } else {
+        btnToggleJam.classList.remove('active');
+        jamIcon.textContent = '🚦';
+        jamText.textContent = 'জ্যাম সিমুলেশন';
+      }
+      // Re-render current index with updated jam state
+      updateUIForIndex(currentSimIndex, isJamSimulated ? 0 : 40);
+    });
+
+    // Step Previous / Next
     btnPrevSim.addEventListener('click', () => {
       if (currentSimIndex > 0) {
-        updateUIForIndex(currentSimIndex - 1, currentSimIndex - 1 < 28 ? 40 : 12);
+        updateUIForIndex(currentSimIndex - 1, isJamSimulated ? 0 : (currentSimIndex - 1 < 27 ? 40 : 12));
       }
     });
 
     btnNextSim.addEventListener('click', () => {
       const checkpoints = window.ROUTE_CHECKPOINTS || [];
       if (currentSimIndex < checkpoints.length - 1) {
-        updateUIForIndex(currentSimIndex + 1, currentSimIndex + 1 < 28 ? 42 : 12);
+        updateUIForIndex(currentSimIndex + 1, isJamSimulated ? 0 : (currentSimIndex + 1 < 27 ? 42 : 12));
       }
     });
 
     btnResetTrip.addEventListener('click', () => {
+      isJamSimulated = false;
+      btnToggleJam.classList.remove('active');
+      jamIcon.textContent = '🚦';
+      jamText.textContent = 'জ্যাম সিমুলেশন';
       updateUIForIndex(0, 35);
     });
 
-    // Right Column Tabs
-    tabAll.addEventListener('click', () => {
-      currentFilter = 'all';
-      setActiveTab(tabAll);
-      renderCheckpointsList();
-    });
-    tabBus.addEventListener('click', () => {
-      currentFilter = 'bus';
-      setActiveTab(tabBus);
-      renderCheckpointsList();
-    });
-    tabRickshaw.addEventListener('click', () => {
-      currentFilter = 'rickshaw';
-      setActiveTab(tabRickshaw);
-      renderCheckpointsList();
-    });
-
-    function setActiveTab(el) {
-      [tabAll, tabBus, tabRickshaw].forEach(t => t.classList.remove('active'));
-      el.classList.add('active');
-    }
-
-    // Remote navigation with Left / Right / Enter
+    // Remote Navigation Keys (Left / Right / OK)
     window.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowRight') {
         btnNextSim.click();
@@ -334,8 +291,8 @@
   function startPollingOrSimulation() {
     const dbUrl = window.BARI_CONFIG.firebaseDatabaseUrl?.trim();
     if (!dbUrl) {
-      console.log('Firebase DB URL not configured. TV dashboard in simulation/demo mode.');
-      connectionStatus.textContent = 'Demo Mode';
+      console.log('Firebase DB URL not set. TV running in standalone/simulation mode.');
+      connectionStatus.textContent = 'সিমুলেশন মোড';
       return;
     }
 
@@ -346,16 +303,16 @@
         if (resp.ok) {
           const data = await resp.json();
           if (data && data.isTracking && data.lat && data.lng) {
-            connectionStatus.textContent = 'Live Connected';
+            connectionStatus.textContent = 'লাইভ সংযুক্ত';
             const checkpoints = window.ROUTE_CHECKPOINTS || [];
-            const state = window.EtaEngine.analyzePosition(data.lat, data.lng, data.speed || 0, checkpoints);
+            const state = window.EtaEngine.analyzePosition(data.lat, data.lng, data.speed || 0, checkpoints, isJamSimulated);
             if (state) updateUIForIndex(state.closestIndex, state.currentSpeedKmh);
           } else {
-            connectionStatus.textContent = 'Offline (Waiting)';
+            connectionStatus.textContent = 'অফলাইন (অপেক্ষারত)';
           }
         }
       } catch (err) {
-        connectionStatus.textContent = 'Check Network';
+        connectionStatus.textContent = 'নেটওয়ার্ক চেক করুন';
       }
     }, pollInterval);
   }

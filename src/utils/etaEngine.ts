@@ -43,7 +43,8 @@ export function analyzePosition(
   currentLat: number,
   currentLng: number,
   currentSpeedKmh: number = 0,
-  checkpoints: RouteCheckpoint[] = ROUTE_CHECKPOINTS
+  checkpoints: RouteCheckpoint[] = ROUTE_CHECKPOINTS,
+  forceJam: boolean = false
 ): PositionAnalysis {
   let closestIndex = 0;
   let minDistance = Infinity;
@@ -58,8 +59,8 @@ export function analyzePosition(
 
   const currentCheckpoint = checkpoints[closestIndex];
   const isAtCheckpoint = minDistance <= currentCheckpoint.radiusMeters;
-  const isRickshaw = closestIndex >= 28; // Gaital Bus Stand or beyond
-  const isFinalArrival = closestIndex === checkpoints.length - 1 && minDistance <= currentCheckpoint.radiusMeters;
+  const isRickshaw = currentCheckpoint.mode === 'rickshaw' || currentCheckpoint.mode === 'arrival';
+  const isFinalArrival = closestIndex === checkpoints.length - 1;
 
   let nextIndex = closestIndex + 1;
   if (nextIndex >= checkpoints.length) {
@@ -70,30 +71,28 @@ export function analyzePosition(
   const distanceToNextKm = getDistanceMeters(currentLat, currentLng, nextCheckpoint.lat, nextCheckpoint.lng) / 1000;
 
   let estimatedMinutesToNext: number | null = null;
-  let isStuckInJam = false;
+  let isStuckInJam = forceJam || (currentSpeedKmh <= 0 && !isAtCheckpoint);
 
   if (!isRickshaw && closestIndex < checkpoints.length - 1) {
     const density = currentCheckpoint.trafficDensity || 'Low';
     const baseSpeed = DENSITY_SPEED_KMH[density] || 35;
     const stoppageTime = currentCheckpoint.stoppageMinutes || 0;
 
-    if (currentSpeedKmh < 5 && !isAtCheckpoint) {
-      isStuckInJam = true;
-    }
-
     const baseTravelMinutes = (distanceToNextKm / baseSpeed) * 60 + stoppageTime;
 
-    if (currentSpeedKmh >= 15) {
+    if (isStuckInJam) {
+      estimatedMinutesToNext = Math.round(baseTravelMinutes * 1.5);
+    } else if (currentSpeedKmh >= 15) {
       const liveTravelMinutes = (distanceToNextKm / currentSpeedKmh) * 60 + stoppageTime;
       estimatedMinutesToNext = Math.round(0.4 * liveTravelMinutes + 0.6 * baseTravelMinutes);
-    } else if (isStuckInJam) {
-      estimatedMinutesToNext = Math.round(baseTravelMinutes * 1.4);
     } else {
       estimatedMinutesToNext = Math.round(baseTravelMinutes);
     }
 
     if (estimatedMinutesToNext < 1) estimatedMinutesToNext = 1;
   }
+
+  const effectiveSpeed = isStuckInJam ? 0 : Math.round(currentSpeedKmh);
 
   return {
     closestIndex,
@@ -102,7 +101,7 @@ export function analyzePosition(
     distanceToClosestMeters: Math.round(minDistance),
     isAtCheckpoint,
     distanceToNextKm: Number(distanceToNextKm.toFixed(2)),
-    currentSpeedKmh: Math.round(currentSpeedKmh),
+    currentSpeedKmh: effectiveSpeed,
     estimatedMinutesToNext,
     isRickshaw,
     isFinalArrival,
@@ -110,4 +109,3 @@ export function analyzePosition(
     progressPercent: Math.round((closestIndex / (checkpoints.length - 1)) * 100),
   };
 }
-
