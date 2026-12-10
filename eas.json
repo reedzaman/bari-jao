@@ -11,11 +11,19 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_FIREBASE_DB_URL": "https://bari-jao-default-rtdb.asia-southeast1.firebasedatabase.app",
+        "EXPO_PUBLIC_FIREBASE_JOURNEY_PATH": "journey/bj_9c4ff93f92ea037e862cc66b259b0f04a4d0/current"
       }
     },
     "production": {
       "android": {
         "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_FIREBASE_DB_URL": "https://bari-jao-default-rtdb.asia-southeast1.firebasedatabase.app",
+        "EXPO_PUBLIC_FIREBASE_JOURNEY_PATH": "journey/bj_9c4ff93f92ea037e862cc66b259b0f04a4d0/current"
       }
     }
   }

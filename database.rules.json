@@ -1,0 +1,20 @@
+{
+  "rules": {
+    "journey": {
+      "bj_9c4ff93f92ea037e862cc66b259b0f04a4d0": {
+        "current": {
+          ".read": true,
+          ".write": true
+        },
+        "tripIndex": {
+          ".read": true,
+          ".write": true
+        },
+        "tripSamples": {
+          ".read": true,
+          ".write": true
+        }
+      }
+    }
+  }
+}

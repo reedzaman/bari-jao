@@ -21,18 +21,23 @@
 ---
 
 ### ধাপ ৩: ডাটাবেস রুলস (Security Rules) সেট করুন
-ডাটাবেসের **Rules** ট্যাবে গিয়ে নিচের কোডটি পেস্ট করে **Publish** দিন:
+ডাটাবেসের **Rules** ট্যাবে গিয়ে নিচের কোডটি পেস্ট করে **Publish** দিন
+(প্রজেক্টের [`database.rules.json`](./database.rules.json) ফাইলেও এটি আছে):
 ```json
 {
   "rules": {
     "journey": {
-      ".read": true,
-      ".write": true
+      "bj_9c4ff93f92ea037e862cc66b259b0f04a4d0": {
+        "current": {
+          ".read": true,
+          ".write": true
+        }
+      }
     }
   }
 }
 ```
-*(এই রুলস অনুযায়ী ফোনের অ্যাপ ডাটা পুশ করতে পারবে এবং টিভির ব্রাউজার ডাটা রিড করতে পারবে, কোনো গোপন পাসওয়ার্ড বা জটিল অথেনটিকেশন ছাড়াই)।*
+*(ডাটা এখন একটি গোপন টোকেন-পাথের নিচে থাকে, তাই পুরো `/journey` নোড খোলা থাকে না। এই টোকেনটি অবশ্যই `tv-web/config.js`-এর `journeyPath` এবং ফোন অ্যাপের `firebaseClient.ts`-এর সাথে মিলতে হবে। নিজের টোকেন বানাতে পারেন: `node -e "console.log('bj_'+require('crypto').randomBytes(18).toString('hex'))"`।)*
 
 ---
 
@@ -44,6 +49,7 @@
    ```javascript
    const BARI_CONFIG = {
      firebaseDatabaseUrl: 'https://your-project-default-rtdb.asia-southeast1.firebasedatabase.app',
+     journeyPath: 'journey/bj_9c4ff93f92ea037e862cc66b259b0f04a4d0/current',
      ...
    };
    ```
@@ -52,6 +58,7 @@
    ফোনের অ্যাপটি চালু করে উপরের ডান কোণায় থাকা **⚙️ (সেটিংস)** বাটনে ক্লিক করে একই URL পেস্ট করে **সংরক্ষণ করুন** চাপুন। অথবা প্রজেক্টের `.env` ফাইলে সেট করতে পারেন:
    ```env
    EXPO_PUBLIC_FIREBASE_DB_URL=https://your-project-default-rtdb.asia-southeast1.firebasedatabase.app
+   EXPO_PUBLIC_FIREBASE_JOURNEY_PATH=journey/bj_9c4ff93f92ea037e862cc66b259b0f04a4d0/current
    ```
 
 ব্যস! এখন ফোন থেকে **"যাত্রা শুরু করুন"** চাপলে লাইভ লোকেশন টিভিতে রিয়েল-টাইমে আপডেট হতে থাকবে।

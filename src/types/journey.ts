@@ -13,6 +13,10 @@ export interface JourneyPayload {
   nextStopName: string;
   estimatedMinutesToNext: number | null;
   mode: 'bus' | 'transit_switch' | 'rickshaw' | 'arrival';
+  /** Configurable "major" checkpoints that force an announcement on the TV. */
+  majorStopIds?: string[];
+  /** Timestamp of the last manual announcement trigger (TV watches for changes). */
+  announceAt?: number;
 }
 
 export interface TrackerState {

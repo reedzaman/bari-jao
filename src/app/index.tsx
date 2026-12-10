@@ -1,464 +1,575 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
+  Alert,
+  Animated,
+  DimensionValue,
+  Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
-  TouchableOpacity,
-  ScrollView,
-  TextInput,
-  Modal,
-  Alert,
-  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect, useRouter } from 'expo-router';
 import {
   startLocationTracking,
   stopLocationTracking,
   addTrackerListener,
+  reconcileActiveTrip,
 } from '@/services/locationTracker';
-import {
-  getFirebaseDatabaseUrl,
-  setFirebaseDatabaseUrl,
-} from '@/services/firebaseClient';
+import { getFirebaseDatabaseUrl, setFirebaseDatabaseUrl } from '@/services/firebaseClient';
+import { loadAppSettings } from '@/services/settings';
 import { ROUTE_CHECKPOINTS } from '@/config/routeData';
 import { JourneyPayload } from '@/types/journey';
 
+const C = {
+  ink: '#090D10',
+  ink2: '#0C1216',
+  panel: '#111A20',
+  panel2: '#16222A',
+  line: '#22323B',
+  lineSoft: '#1A262E',
+  cream: '#F2ECE1',
+  creamDim: '#C8C2B6',
+  muted: '#B4BFC4',
+  muted2: '#5C6A72',
+  signal: '#F2A93B',
+  signalInk: '#241704',
+  jam: '#E5603E',
+  rick: '#4FB6C4',
+  arrive: '#5BC89A',
+  pass: '#E7E0D1',
+} as const;
+
+const ROUTE = ROUTE_CHECKPOINTS;
+
+const ROUTE_MODEL = (() => {
+  const cumulative: number[] = [];
+  let total = 0;
+  for (const cp of ROUTE) {
+    cumulative.push(total);
+    total += cp.distanceToNextKm || 0;
+  }
+  return { cumulative, total: total || 1 };
+})();
+
+type StatusKind = 'live' | 'idle' | 'setup';
+
 export default function HomeScreen() {
+  const router = useRouter();
   const [isTracking, setIsTracking] = useState(false);
   const [loading, setLoading] = useState(false);
   const [payload, setPayload] = useState<JourneyPayload | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [firebaseUrl, setFirebaseUrl] = useState(getFirebaseDatabaseUrl());
+  const [now, setNow] = useState(Date.now());
+
+  const pulse = useRef(new Animated.Value(0)).current;
+
+  const applySettings = useCallback(async () => {
+    const s = await loadAppSettings();
+    if (s.firebaseDbUrl) {
+      setFirebaseDatabaseUrl(s.firebaseDbUrl);
+      setFirebaseUrl(s.firebaseDbUrl);
+    } else {
+      setFirebaseUrl(getFirebaseDatabaseUrl());
+    }
+  }, []);
 
   useEffect(() => {
-    const unsubscribe = addTrackerListener((newPayload) => {
-      setPayload(newPayload);
-      setIsTracking(newPayload.isTracking);
+    void applySettings();
+  }, [applySettings]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void applySettings();
+    }, [applySettings])
+  );
+
+  useEffect(() => {
+    const unsubscribe = addTrackerListener((next) => {
+      setPayload(next);
+      setIsTracking(next.isTracking);
+      setNow(Date.now());
     });
     return () => unsubscribe();
   }, []);
 
-  const handleToggleTracking = async () => {
+  useEffect(() => {
+    void reconcileActiveTrip();
+  }, []);
+
+  useEffect(() => {
+    if (!isTracking) return;
+    const t = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(t);
+  }, [isTracking]);
+
+  useEffect(() => {
+    if (isTracking) {
+      const loop = Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulse, { toValue: 1, duration: 900, useNativeDriver: true }),
+          Animated.timing(pulse, { toValue: 0, duration: 900, useNativeDriver: true }),
+        ])
+      );
+      loop.start();
+      return () => loop.stop();
+    }
+    pulse.setValue(0);
+    return undefined;
+  }, [isTracking, pulse]);
+
+  const handleToggle = useCallback(async () => {
+    if (loading) return;
     setLoading(true);
     try {
-      if (!isTracking) {
-        await startLocationTracking();
-        setIsTracking(true);
-      } else {
+      if (isTracking) {
         await stopLocationTracking();
         setIsTracking(false);
+      } else {
+        await startLocationTracking();
+        setIsTracking(true);
       }
-    } catch (err: any) {
-      Alert.alert('অনুমতি ত্রুটি', err?.message || 'লোকেশন ট্র্যাকিং চালু করা যায়নি।');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'লোকেশন চালু করা যায়নি।';
+      Alert.alert(
+        'লোকেশন প্রয়োজন',
+        `${message}\n\nফোনের সেটিংস থেকে লোকেশন অনুমতি দিন, তারপর আবার চেষ্টা করুন।`
+      );
     } finally {
       setLoading(false);
     }
-  };
+  }, [isTracking, loading]);
 
-  const handleSaveSettings = () => {
-    setFirebaseDatabaseUrl(firebaseUrl);
-    setSettingsOpen(false);
-    Alert.alert('সংরক্ষিত', 'ফায়ারবেস ডেটাবেস লিঙ্ক সফলভাবে আপডেট হয়েছে।');
-  };
+  const openSettings = useCallback(() => {
+    router.push('/settings');
+  }, [router]);
+
+  const trimmedUrl = firebaseUrl.trim();
+
+  const currentIndex = useMemo(
+    () => (payload ? ROUTE.findIndex((cp) => cp.id === payload.currentStopId) : -1),
+    [payload]
+  );
+
+  const coveredKm = currentIndex >= 0 ? ROUTE_MODEL.cumulative[currentIndex] : 0;
+  const totalKm = ROUTE_MODEL.total;
+  const progressPct = Math.max(0, Math.min(100, (coveredKm / totalKm) * 100));
+
+  const speed = payload && isTracking ? payload.speed : 0;
+  const speedBar = `${speed > 0 ? Math.max(2, Math.min(100, (speed / 80) * 100)) : 0}%` as DimensionValue;
+  const progressBar = `${progressPct}%` as DimensionValue;
+
+  const nextName = payload?.nextStopName ?? '—';
+  const etaMinutes = payload?.estimatedMinutesToNext;
+
+  const secondsAgo = payload ? Math.max(0, Math.round((now - payload.timestamp) / 1000)) : 0;
+  const updatedLabel =
+    secondsAgo < 5 ? 'এইমাত্র' : secondsAgo < 60 ? `${secondsAgo} সেকেন্ড আগে` : `${Math.floor(secondsAgo / 60)} মিনিট আগে`;
+
+  let statusLabel = 'প্রস্তুত';
+  let statusKind: StatusKind = 'idle';
+  if (isTracking) {
+    statusLabel = trimmedUrl ? 'লাইভ' : 'শুধু ফোনে';
+    statusKind = 'live';
+  } else if (!trimmedUrl) {
+    statusLabel = 'সেটআপ প্রয়োজন';
+    statusKind = 'setup';
+  }
+  const statusColor = statusKind === 'live' ? C.signal : statusKind === 'setup' ? C.jam : C.muted;
+
+  const heroName = payload && (isTracking || currentIndex >= 0) ? payload.currentStopName : 'যাত্রা শুরু করুন';
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <View style={styles.container}>
-        {/* Header */}
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.appTitle}>বাড়ি যাও 🚌</Text>
-            <Text style={styles.appSubtitle}>বিমানবন্দর ➔ কিশোরগঞ্জ লাইভ ট্র্যাকার</Text>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      <View style={styles.header}>
+        <View style={styles.headerLeft}>
+          <Text style={styles.wordmark}>বাড়ি যাও</Text>
+          <Text style={styles.routeText}>ঢাকা বিমানবন্দর → কিশোরগঞ্জ</Text>
+        </View>
+        <Pressable
+          onPress={openSettings}
+          style={({ pressed }) => [styles.gear, pressed && styles.gearPressed]}
+          accessibilityRole="button"
+          accessibilityLabel="সেটিংস"
+          hitSlop={10}
+        >
+          <Text style={styles.gearIcon}>⚙</Text>
+        </Pressable>
+      </View>
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        {!trimmedUrl ? (
+          <Pressable style={styles.setupBanner} onPress={openSettings}>
+            <Text style={styles.setupBannerTitle}>ফায়ারবেস সংযুক্ত নয়</Text>
+            <Text style={styles.setupBannerBody}>
+              টিভিতে যাত্রা দেখাতে ডেটাবেস লিংক যোগ করুন। ট্যাপ করুন।
+            </Text>
+          </Pressable>
+        ) : null}
+
+        {/* Hero */}
+        <View style={styles.hero}>
+          <View style={styles.captionRow}>
+            <View style={[styles.captionSquare, { backgroundColor: statusColor }]} />
+            <Text style={styles.caption}>বর্তমান অবস্থান</Text>
+            <View style={styles.statusChip}>
+              <Animated.View
+                style={[
+                  styles.statusDot,
+                  { backgroundColor: statusColor },
+                  isTracking && {
+                    opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 0.3] }),
+                    transform: [
+                      { scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] }) },
+                    ],
+                  },
+                ]}
+              />
+              <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
+            </View>
           </View>
-          <TouchableOpacity
-            style={styles.settingsButton}
-            onPress={() => setSettingsOpen(true)}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.settingsIcon}>⚙️</Text>
-          </TouchableOpacity>
+
+          <Text style={styles.heroName} numberOfLines={2}>
+            {heroName}
+          </Text>
+
+          {isTracking ? (
+            <Text style={styles.heroMeta}>সর্বশেষ আপডেট · {updatedLabel}</Text>
+          ) : (
+            <Text style={styles.heroMeta}>নিচের বাটনে চাপ দিয়ে যাত্রা শুরু করুন</Text>
+          )}
         </View>
 
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          {/* Main Action Start/Stop Card */}
-          <View style={[styles.mainCard, isTracking && styles.mainCardActive]}>
-            <View style={styles.pulseContainer}>
-              <View style={[styles.statusDot, isTracking ? styles.dotGreen : styles.dotGray]} />
-              <Text style={styles.statusText}>
-                {isTracking ? 'লাইভ লোকেশন শেয়ার হচ্ছে' : 'ট্র্যাকিং বন্ধ আছে'}
+        {/* Readouts */}
+        <View style={styles.readoutRow}>
+          <View style={styles.readoutCard}>
+            <Text style={styles.readoutLabel}>গতি</Text>
+            <View style={styles.speedLine}>
+              <Text style={styles.readoutValue}>{isTracking ? speed : '—'}</Text>
+              <Text style={styles.readoutUnit}>কিমি/ঘণ্টা</Text>
+            </View>
+            <View style={styles.barTrack}>
+              <View style={[styles.barFill, { width: speedBar }]} />
+            </View>
+          </View>
+
+          <View style={[styles.readoutCard, styles.readoutCardWide]}>
+            <Text style={styles.readoutLabel}>পরবর্তী স্টপ</Text>
+            <Text style={styles.nextName} numberOfLines={1}>
+              {isTracking ? nextName : '—'}
+            </Text>
+            <Text style={styles.nextEta}>
+              {isTracking && etaMinutes ? `~${etaMinutes} মিনিট বাকি` : 'অপেক্ষায়'}
+            </Text>
+          </View>
+        </View>
+
+        {/* Progress */}
+        <View style={styles.progressCard}>
+          <View style={styles.progressHead}>
+            <Text style={styles.progressLabel}>যাত্রার অগ্রগতি</Text>
+            <Text style={styles.progressPct}>{Math.round(progressPct)}%</Text>
+          </View>
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, { width: progressBar }]} />
+          </View>
+          <View style={styles.progressFoot}>
+            <Text style={styles.progressFootText}>{coveredKm.toFixed(1)} কিমি সম্পন্ন</Text>
+            <Text style={styles.progressFootText}>{Math.max(0, totalKm - coveredKm).toFixed(1)} কিমি বাকি</Text>
+          </View>
+        </View>
+
+        <Pressable
+          onPress={() => router.push('/history')}
+          style={({ pressed }) => [styles.historyLink, pressed && styles.pressedDim]}
+          accessibilityRole="button"
+          accessibilityLabel="যাত্রার ইতিহাস"
+        >
+          <Text style={styles.historyLinkText}>যাত্রার ইতিহাস</Text>
+          <Text style={styles.historyLinkArrow}>›</Text>
+        </Pressable>
+
+        {/* Route list */}
+        <Text style={styles.sectionTitle}>রুটের স্টপেজ · {ROUTE.length}</Text>
+        <View style={styles.listCard}>
+          {ROUTE.map((cp, i) => {
+            const isCurrent = payload?.currentStopId === cp.id;
+            const isPassed = currentIndex >= 0 && i < currentIndex;
+            return (
+              <View
+                key={cp.id}
+                style={[styles.stopRow, isCurrent && styles.stopRowActive, isPassed && styles.stopRowPassed]}
+              >
+                <View style={[styles.stopNum, isCurrent && styles.stopNumActive]}>
+                  <Text style={[styles.stopNumText, isCurrent && styles.stopNumTextActive]}>{i + 1}</Text>
+                </View>
+                <View style={styles.stopBody}>
+                  <Text style={[styles.stopName, isCurrent && styles.stopNameActive]} numberOfLines={1}>
+                    {cp.banglaName}
+                  </Text>
+                  <Text style={styles.stopMeta}>
+                    {cp.trafficDensity} · {cp.distanceToNextKm} কিমি
+                  </Text>
+                </View>
+                {isCurrent ? <Text style={styles.currentBadge}>এখন এখানে</Text> : null}
+              </View>
+            );
+          })}
+        </View>
+      </ScrollView>
+
+      {/* Sticky primary action */}
+      <View style={styles.footer}>
+        <Pressable
+          onPress={handleToggle}
+          disabled={loading}
+          style={({ pressed }) => [
+            styles.cta,
+            isTracking ? styles.ctaStop : styles.ctaStart,
+            pressed && styles.ctaPressed,
+            loading && styles.ctaDisabled,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={isTracking ? 'শেয়ারিং বন্ধ করুন' : 'যাত্রা শুরু করুন'}
+        >
+          {loading ? (
+            <ActivityIndicator color={isTracking ? C.cream : C.signalInk} />
+          ) : (
+            <>
+              <Text style={[styles.ctaTitle, isTracking ? styles.ctaStopText : styles.ctaStartText]}>
+                {isTracking ? 'শেয়ারিং বন্ধ করুন' : 'যাত্রা শুরু করুন'}
               </Text>
-            </View>
-
-            <TouchableOpacity
-              style={[styles.bigButton, isTracking ? styles.buttonStop : styles.buttonStart]}
-              onPress={handleToggleTracking}
-              disabled={loading}
-              activeOpacity={0.8}
-            >
-              {loading ? (
-                <ActivityIndicator color="#000" size="large" />
-              ) : (
-                <>
-                  <Text style={styles.bigButtonIcon}>{isTracking ? '⏹' : '▶'}</Text>
-                  <Text style={styles.bigButtonText}>
-                    {isTracking ? 'শেয়ারিং বন্ধ করুন' : 'যাত্রা শুরু করুন'}
-                  </Text>
-                  <Text style={styles.bigButtonSub}>
-                    {isTracking ? 'বাসায় আর অবস্থান আপডেট যাবে না' : 'বাবার টিভিতে লাইভ অবস্থান যাবে'}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
-
-          {/* Telemetry Info */}
-          {payload && isTracking ? (
-            <View style={styles.infoCard}>
-              <Text style={styles.infoSectionTitle}>লাইভ যাত্রা তথ্য</Text>
-              <View style={styles.infoRow}>
-                <View style={styles.infoBlock}>
-                  <Text style={styles.infoLabel}>বর্তমান অবস্থান</Text>
-                  <Text style={styles.infoValue}>{payload.currentStopName}</Text>
-                </View>
-                <View style={styles.infoBlock}>
-                  <Text style={styles.infoLabel}>গতি</Text>
-                  <Text style={styles.infoValue}>{payload.speed} কিমি/ঘণ্টা</Text>
-                </View>
-              </View>
-
-              <View style={[styles.infoRow, { marginTop: 14 }]}>
-                <View style={styles.infoBlock}>
-                  <Text style={styles.infoLabel}>পরবর্তী স্টপ</Text>
-                  <Text style={styles.infoValue}>{payload.nextStopName}</Text>
-                </View>
-                <View style={styles.infoBlock}>
-                  <Text style={styles.infoLabel}>আনুমানিক সময়</Text>
-                  <Text style={styles.infoValue}>
-                    {payload.estimatedMinutesToNext ? `~${payload.estimatedMinutesToNext} মিনিট` : '--'}
-                  </Text>
-                </View>
-              </View>
-            </View>
-          ) : null}
-
-          {/* Checkpoint Preview List */}
-          <View style={styles.checkpointsCard}>
-            <Text style={styles.checkpointsTitle}>রুটের স্টপেজ তালিকা ({ROUTE_CHECKPOINTS.length} টি)</Text>
-            {ROUTE_CHECKPOINTS.map((cp, idx) => {
-              const isCurrent = payload?.currentStopId === cp.id;
-              return (
-                <View key={cp.id} style={[styles.checkpointRow, isCurrent && styles.checkpointRowActive]}>
-                  <View style={styles.checkpointNumber}>
-                    <Text style={[styles.checkpointNumText, isCurrent && styles.checkpointNumTextActive]}>
-                      {idx + 1}
-                    </Text>
-                  </View>
-                  <View style={styles.checkpointInfo}>
-                    <Text style={[styles.checkpointName, isCurrent && styles.checkpointNameActive]}>
-                      {cp.banglaName}
-                    </Text>
-                    <Text style={styles.checkpointMeta}>
-                      {cp.trafficDensity} • {cp.distanceToNextKm} কিমি
-                    </Text>
-                  </View>
-                  {isCurrent ? <Text style={styles.currentBadge}>এখন এখানে</Text> : null}
-                </View>
-              );
-            })}
-          </View>
-        </ScrollView>
-
-        {/* Settings Modal */}
-        <Modal visible={settingsOpen} animationType="slide" transparent>
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <Text style={styles.modalTitle}>ফায়ারবেস সংযোগ সেটিংস</Text>
-              <Text style={styles.modalDesc}>
-                আপনার Firebase Realtime Database URL এখানে পেস্ট করুন (যেমন: https://your-project.firebaseio.com)
+              <Text style={[styles.ctaSub, isTracking ? styles.ctaStopSub : styles.ctaStartSub]}>
+                {isTracking ? 'বাবা আর নতুন অবস্থান দেখবেন না' : 'বাবার টিভিতে লাইভ অবস্থান যাবে'}
               </Text>
-              <TextInput
-                style={styles.input}
-                value={firebaseUrl}
-                onChangeText={setFirebaseUrl}
-                placeholder="https://...firebaseio.com"
-                placeholderTextColor="#64748B"
-                autoCapitalize="none"
-              />
-              <View style={styles.modalButtons}>
-                <TouchableOpacity
-                  style={[styles.modalBtn, styles.modalBtnCancel]}
-                  onPress={() => setSettingsOpen(false)}
-                >
-                  <Text style={styles.modalBtnText}>বাতিল</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.modalBtn, styles.modalBtnSave]}
-                  onPress={handleSaveSettings}
-                >
-                  <Text style={[styles.modalBtnText, { color: '#000', fontWeight: '700' }]}>সংরক্ষণ করুন</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </Modal>
+            </>
+          )}
+        </Pressable>
       </View>
+
+      {/* Settings live on /settings */}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#0A0E17',
-  },
-  container: {
-    flex: 1,
-  },
+  safe: { flex: 1, backgroundColor: C.ink },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: C.lineSoft,
   },
-  appTitle: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: '#F8FAFC',
-  },
-  appSubtitle: {
-    fontSize: 13,
-    color: '#94A3B8',
-    marginTop: 2,
-  },
-  settingsButton: {
-    padding: 8,
-    borderRadius: 10,
-    backgroundColor: '#1E293B',
-  },
-  settingsIcon: {
-    fontSize: 20,
-  },
-  scrollContent: {
-    padding: 20,
-  },
-  mainCard: {
-    backgroundColor: '#141B2D',
-    borderRadius: 20,
-    padding: 22,
-    borderWidth: 1.5,
-    borderColor: '#263352',
-    alignItems: 'center',
-  },
-  mainCardActive: {
-    borderColor: '#10B981',
-    backgroundColor: '#0E1E28',
-  },
-  pulseContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 18,
-  },
-  statusDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    marginRight: 8,
-  },
-  dotGreen: {
-    backgroundColor: '#10B981',
-  },
-  dotGray: {
-    backgroundColor: '#64748B',
-  },
-  statusText: {
-    color: '#CBD5E1',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  bigButton: {
-    width: '100%',
-    paddingVertical: 20,
-    borderRadius: 16,
-    alignItems: 'center',
-  },
-  buttonStart: {
-    backgroundColor: '#10B981',
-  },
-  buttonStop: {
-    backgroundColor: '#EF4444',
-  },
-  bigButtonIcon: {
-    fontSize: 28,
-    marginBottom: 4,
-    color: '#000',
-  },
-  bigButtonText: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#000',
-  },
-  bigButtonSub: {
-    fontSize: 12,
-    color: 'rgba(0,0,0,0.7)',
-    marginTop: 4,
-  },
-  infoCard: {
-    backgroundColor: '#141B2D',
-    borderRadius: 18,
-    padding: 18,
+  headerLeft: { flexShrink: 1 },
+  wordmark: { color: C.cream, fontSize: 21, fontWeight: '800', letterSpacing: 0.2 },
+  routeText: { color: C.muted, fontSize: 12, marginTop: 3, letterSpacing: 0.3 },
+  gear: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#263352',
-    marginTop: 18,
+    borderColor: C.line,
+    backgroundColor: C.panel,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  infoSectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#38BDF8',
-    marginBottom: 12,
+  gearPressed: { backgroundColor: C.panel2 },
+  gearIcon: { color: C.cream, fontSize: 18 },
+
+  scroll: { flex: 1 },
+  content: { padding: 18, paddingBottom: 26, gap: 16 },
+
+  setupBanner: {
+    borderWidth: 1,
+    borderColor: '#4a3320',
+    backgroundColor: 'rgba(242, 169, 59, 0.08)',
+    borderRadius: 14,
+    padding: 14,
   },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  setupBannerTitle: { color: C.signal, fontWeight: '800', fontSize: 14, marginBottom: 3 },
+  setupBannerBody: { color: C.creamDim, fontSize: 12.5, lineHeight: 18 },
+
+  hero: { paddingTop: 2 },
+  captionRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  captionSquare: { width: 7, height: 7, borderRadius: 2 },
+  caption: { color: C.muted, fontSize: 12.5, fontWeight: '600', letterSpacing: 1 },
+  statusChip: { flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 'auto' },
+  statusDot: { width: 8, height: 8, borderRadius: 4 },
+  statusText: { fontSize: 12, fontWeight: '700', letterSpacing: 0.4 },
+
+  heroName: {
+    color: C.cream,
+    fontSize: 34,
+    lineHeight: 40,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    marginTop: 8,
   },
-  infoBlock: {
+  heroMeta: { color: C.muted, fontSize: 12.5, marginTop: 6 },
+
+  readoutRow: { flexDirection: 'row', gap: 12 },
+  readoutCard: {
     flex: 1,
-  },
-  infoLabel: {
-    fontSize: 12,
-    color: '#94A3B8',
-    marginBottom: 2,
-  },
-  infoValue: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#FFF',
-  },
-  checkpointsCard: {
-    backgroundColor: '#141B2D',
-    borderRadius: 18,
-    padding: 18,
+    backgroundColor: C.panel,
     borderWidth: 1,
-    borderColor: '#263352',
-    marginTop: 18,
+    borderColor: C.line,
+    borderRadius: 14,
+    padding: 14,
   },
-  checkpointsTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#F8FAFC',
-    marginBottom: 12,
+  readoutCardWide: { flex: 1.25 },
+  readoutLabel: { color: C.muted, fontSize: 11, fontWeight: '700', letterSpacing: 0.8, marginBottom: 6 },
+  speedLine: { flexDirection: 'row', alignItems: 'baseline', gap: 5 },
+  readoutValue: { color: C.cream, fontSize: 26, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  readoutUnit: { color: C.muted, fontSize: 11.5, fontWeight: '600' },
+  nextName: { color: C.cream, fontSize: 16, fontWeight: '700', marginBottom: 4 },
+  nextEta: { color: C.signal, fontSize: 13, fontWeight: '600' },
+  barTrack: { height: 4, backgroundColor: C.panel2, borderRadius: 2, overflow: 'hidden', marginTop: 10 },
+  barFill: { height: '100%', backgroundColor: C.signal, borderRadius: 2 },
+
+  progressCard: {
+    backgroundColor: C.panel,
+    borderWidth: 1,
+    borderColor: C.line,
+    borderRadius: 14,
+    padding: 14,
   },
-  checkpointRow: {
+  progressHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  progressLabel: { color: C.muted, fontSize: 12, fontWeight: '600', letterSpacing: 0.4 },
+  progressPct: { color: C.cream, fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  progressTrack: { height: 8, backgroundColor: C.panel2, borderRadius: 4, overflow: 'hidden', marginTop: 10 },
+  progressFill: { height: '100%', backgroundColor: C.signal, borderRadius: 4 },
+  progressFoot: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
+  progressFootText: { color: C.muted, fontSize: 11.5 },
+  historyLink: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    justifyContent: 'space-between',
+    backgroundColor: C.panel,
+    borderWidth: 1,
+    borderColor: C.line,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
   },
-  checkpointRowActive: {
-    backgroundColor: 'rgba(56, 189, 248, 0.1)',
-    borderRadius: 8,
-    paddingHorizontal: 8,
+  historyLinkText: { color: C.cream, fontSize: 14, fontWeight: '700' },
+  historyLinkArrow: { color: C.signal, fontSize: 22, lineHeight: 24, marginTop: -2 },
+
+  sectionTitle: { color: C.cream, fontSize: 14, fontWeight: '700', letterSpacing: 0.3, marginTop: 2 },
+  listCard: {
+    backgroundColor: C.panel,
+    borderWidth: 1,
+    borderColor: C.line,
+    borderRadius: 14,
+    overflow: 'hidden',
   },
-  checkpointNumber: {
+  stopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: C.lineSoft,
+  },
+  stopRowActive: {
+    backgroundColor: 'rgba(242, 169, 59, 0.08)',
+    borderLeftWidth: 3,
+    borderLeftColor: C.signal,
+  },
+  stopRowPassed: { opacity: 0.5 },
+  stopNum: {
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: '#1E293B',
+    backgroundColor: C.panel2,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
   },
-  checkpointNumText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#94A3B8',
-  },
-  checkpointNumTextActive: {
-    color: '#38BDF8',
-  },
-  checkpointInfo: {
-    flex: 1,
-  },
-  checkpointName: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#E2E8F0',
-  },
-  checkpointNameActive: {
-    color: '#38BDF8',
-    fontWeight: '800',
-  },
-  checkpointMeta: {
-    fontSize: 11,
-    color: '#64748B',
-    marginTop: 2,
-  },
+  stopNumActive: { backgroundColor: 'rgba(242, 169, 59, 0.18)' },
+  stopNumText: { color: C.muted, fontSize: 11, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  stopNumTextActive: { color: C.signal },
+  stopBody: { flex: 1 },
+  stopName: { color: C.creamDim, fontSize: 14, fontWeight: '600' },
+  stopNameActive: { color: C.cream, fontWeight: '800' },
+  stopMeta: { color: C.muted, fontSize: 11, marginTop: 2 },
   currentBadge: {
-    fontSize: 11,
+    color: C.signal,
+    fontSize: 10.5,
     fontWeight: '700',
-    color: '#38BDF8',
-    backgroundColor: 'rgba(56, 189, 248, 0.15)',
+    backgroundColor: 'rgba(242, 169, 59, 0.14)',
     paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingVertical: 3,
     borderRadius: 6,
+    overflow: 'hidden',
   },
+
+  footer: {
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 8,
+    borderTopWidth: 1,
+    borderTopColor: C.lineSoft,
+    backgroundColor: C.ink,
+  },
+  cta: {
+    minHeight: 64,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+  },
+  ctaStart: { backgroundColor: C.signal },
+  ctaStop: { backgroundColor: C.jam },
+  ctaPressed: { transform: [{ scale: 0.985 }], opacity: 0.95 },
+  ctaDisabled: { opacity: 0.7 },
+  ctaTitle: { fontSize: 17, fontWeight: '800' },
+  ctaStartText: { color: C.signalInk },
+  ctaStopText: { color: '#2a0d06' },
+  ctaSub: { fontSize: 11.5, marginTop: 3 },
+  ctaStartSub: { color: 'rgba(36, 23, 4, 0.7)' },
+  ctaStopSub: { color: 'rgba(42, 13, 6, 0.72)' },
+
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    backgroundColor: 'rgba(3, 6, 8, 0.82)',
     justifyContent: 'center',
-    padding: 24,
+    padding: 22,
   },
-  modalContent: {
-    backgroundColor: '#141B2D',
-    borderRadius: 20,
-    padding: 24,
+  modalCard: {
+    backgroundColor: C.panel,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#38BDF8',
+    borderColor: C.line,
+    padding: 20,
   },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#FFF',
-    marginBottom: 8,
-  },
-  modalDesc: {
-    fontSize: 13,
-    color: '#94A3B8',
-    lineHeight: 18,
-    marginBottom: 16,
-  },
+  modalTitle: { color: C.cream, fontSize: 18, fontWeight: '800', marginBottom: 8 },
+  modalBody: { color: C.muted, fontSize: 13, lineHeight: 19, marginBottom: 14 },
   input: {
-    backgroundColor: '#0A0E17',
+    backgroundColor: C.ink,
     borderWidth: 1,
-    borderColor: '#334155',
-    borderRadius: 10,
-    padding: 12,
-    color: '#FFF',
-    fontSize: 14,
-    marginBottom: 20,
+    borderColor: C.line,
+    borderRadius: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    color: C.cream,
+    fontSize: 13.5,
   },
-  modalButtons: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 12,
-  },
-  modalBtn: {
-    paddingVertical: 10,
-    paddingHorizontal: 18,
-    borderRadius: 10,
-  },
-  modalBtnCancel: {
-    backgroundColor: '#1E293B',
-  },
-  modalBtnSave: {
-    backgroundColor: '#10B981',
-  },
-  modalBtnText: {
-    color: '#FFF',
-    fontSize: 14,
-    fontWeight: '600',
-  },
+  modalHint: { color: C.muted2, fontSize: 11.5, marginTop: 8 },
+  modalButtons: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 18 },
+  modalBtn: { paddingVertical: 11, paddingHorizontal: 18, borderRadius: 11 },
+  modalBtnCancel: { backgroundColor: C.panel2, borderWidth: 1, borderColor: C.line },
+  modalBtnSave: { backgroundColor: C.signal },
+  modalBtnText: { color: C.cream, fontSize: 14, fontWeight: '700' },
+  modalBtnSaveText: { color: C.signalInk },
+  pressedDim: { opacity: 0.8 },
 });

@@ -2,131 +2,128 @@
 <html lang="bn">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>বাড়ি যাও • Bari Jao Live Tracker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>বাড়ি যাও · লাইভ যাত্রা</title>
   <link rel="stylesheet" href="style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Hind+Siliguri:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@600;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
-<body>
+<body data-mode="bus">
 
-  <!-- TV Autoplay Audio Unlock Modal -->
+  <!-- TV remote audio unlock -->
   <div id="unlockOverlay" class="unlock-overlay">
-    <div class="unlock-card">
-      <div style="font-size: 3.5rem; margin-bottom: 1rem;">🔊</div>
-      <h2>ভয়েস ঘোষণা চালু করুন</h2>
-      <p>টিভিতে প্রতি ১৫ মিনিট পর পর এবং নতুন স্টপেজে স্বয়ংক্রিয় ভয়েস ঘোষণা শুনতে নিচের বাটনে চাপুন।</p>
-      <button id="btnUnlockAudio" class="btn-start-tv" autofocus>
-        ▶ রিমোটের OK চাপুন / START
+    <div class="unlock-card" role="dialog" aria-modal="true" aria-labelledby="unlockTitle">
+      <svg class="unlock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M11 5 6 9H3v6h3l5 4V5z"/>
+        <path d="M16 9a4 4 0 0 1 0 6"/>
+        <path d="M19 6a8 8 0 0 1 0 12"/>
+      </svg>
+      <h2 id="unlockTitle">ভয়েস ঘোষণা চালু করুন</h2>
+      <p>প্রতি স্টপে ও নির্দিষ্ট সময় পর পর বাংলায় ঘোষণা শুনতে রিমোটের OK চাপুন।</p>
+      <button id="btnUnlockAudio" class="btn-start-tv" type="button">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M8 5v14l11-7z"/></svg>
+        ঘোষণা চালু করুন
       </button>
     </div>
   </div>
 
-  <!-- Main Clean White Content Area (No Topbar) -->
-  <main class="main-content">
+  <div class="board">
 
-    <!-- Centered Hero Status Section -->
-    <section class="hero-status-center">
-      <span class="location-caption" id="locationCaption">বর্তমান অবস্থান</span>
-      <h1 class="current-stop-name" id="currentLocationText">ঢাকা বিমানবন্দর</h1>
-      
-      <div class="hero-badges-row">
-        <!-- Speed / Jam Badge -->
-        <div class="status-badge badge-speed" id="speedBadge">
-          <span id="speedIcon">⚡</span>
-          <span id="speedValue">৪০ কিমি/ঘণ্টা</span>
-        </div>
-
-        <!-- Next Checkpoint & ETA Badge -->
-        <div class="status-badge badge-next" id="nextBadge">
-          <span>পরবর্তী স্টপেজ: </span>
-          <strong id="nextStopText" style="margin-left: 4px;">উত্তরা আজমপুর</strong>
-          <span style="margin: 0 6px;">•</span>
-          <span id="etaText">~১০ মিনিট বাকি</span>
-        </div>
+    <!-- Slim information rail -->
+    <header class="board-rail">
+      <div class="rail-left">
+        <span class="wordmark">বাড়ি যাও</span>
+        <span class="rail-route">
+          <span>ঢাকা বিমানবন্দর</span>
+          <span class="arrow" aria-hidden="true">→</span>
+          <span>কিশোরগঞ্জ</span>
+        </span>
       </div>
-    </section>
-
-    <!-- Central Stage: Stationary Centered Bus with Moving Track -->
-    <section class="track-stage-container">
-      
-      <!-- Bus Image Anchor (Stays still at the exact horizontal center) -->
-      <div class="centered-bus-anchor">
-        <img id="busImage" src="assets/img/bus.png" class="bus-image bus-moving" alt="Live Bus">
-        <div class="bus-ground-shadow"></div>
+      <div class="rail-right">
+        <span class="live-chip" id="liveChip"><span class="live-dot" aria-hidden="true"></span><span id="liveState">লাইভ</span></span>
+        <time id="liveClock" class="clock" aria-label="স্থানীয় সময়">--:--</time>
       </div>
+    </header>
 
-      <!-- Moving Road / Checkpoint Track underneath -->
-      <div class="moving-track-viewport">
-        <div class="moving-track-strip" id="movingTrackStrip">
-          <!-- Injected by JavaScript (34 checkpoints) -->
-        </div>
-      </div>
+    <main class="stage">
 
-    </section>
+      <!-- Hero status -->
+      <section class="hero">
+        <div class="hero-main">
+          <p class="hero-caption" id="locationCaption">বর্তমান অবস্থান</p>
+          <h1 class="hero-stop" id="currentLocationText" aria-live="polite">ঢাকা বিমানবন্দর</h1>
 
-    <!-- Bottom Progress & Simulation Toolbar -->
-    <footer class="bottom-panel">
-
-      <!-- Overall Trip Progress Bar -->
-      <div class="journey-progress-bar-card">
-        <div class="progress-info-left">
-          <span class="progress-label">যাত্রার অগ্রগতি</span>
-          <span class="progress-percentage" id="progressPercentageText">০% সম্পন্ন</span>
+          <div class="readouts">
+            <div class="status-badge badge-speed" id="speedBadge">
+              <span id="speedIcon" class="speed-dot" aria-hidden="true"></span>
+              <span id="speedValue" class="speed-value">৪০ কিমি/ঘণ্টা গতি</span>
+            </div>
+          </div>
         </div>
 
-        <div class="progress-track-bg">
-          <div class="progress-track-fill" id="progressTrackFill" style="width: 0%;"></div>
+        <div class="next-panel" id="nextBadge" data-mode="bus">
+          <span class="next-eyebrow">পরবর্তী স্টপ</span>
+          <strong class="next-name" id="nextStopText">উত্তরা আজমপুর</strong>
+          <span class="next-eta" id="etaText">~১০ মিনিট বাকি</span>
+        </div>
+      </section>
+
+      <!-- Decorative parallax road scene (independent of journey progress) -->
+      <section class="scene" aria-hidden="true">
+        <div class="scenery far" id="layerFar"></div>
+        <div class="scenery mid" id="layerMid"></div>
+        <div class="scenery near" id="layerNear"></div>
+        <div class="scenery fore" id="layerFore"></div>
+        <div class="road-viewport">
+          <div class="road">
+            <div class="road-dashes" id="roadDashes"></div>
+          </div>
+        </div>
+        <div class="bus-anchor">
+          <span class="streaks"><i></i><i></i><i></i></span>
+          <img id="busImage" src="assets/img/bus.png" class="bus-image bus-moving" alt="">
+          <span class="bus-shadow"></span>
+        </div>
+      </section>
+
+      <!-- Journey progress + controls -->
+      <footer class="panel">
+        <div class="route-progress">
+          <div class="route-head">
+            <span class="route-label">যাত্রার অগ্রগতি</span>
+            <span class="route-pct" id="progressPercentageText">০% সম্পন্ন</span>
+            <span class="route-dist">
+              <span id="distCoveredText">০.০ কিমি সম্পন্ন</span>
+              <span class="route-sep" aria-hidden="true">·</span>
+              <span id="distRemainingText">৯৬ কিমি বাকি</span>
+            </span>
+          </div>
+
+          <div class="route-viewport" id="routeViewport">
+            <div class="route-ribbon" id="routeRibbon"></div>
+            <span class="route-center" aria-hidden="true"></span>
+            <div class="route-edge-next" id="routeEdgeNext" hidden>
+              <span class="route-edge-arrow" aria-hidden="true">→</span>
+              <span class="route-edge-name" id="routeEdgeName">পরবর্তী</span>
+              <span class="route-edge-dist" id="routeEdgeDist"></span>
+            </div>
+          </div>
         </div>
 
-        <div class="distance-metric">
-          <span id="distCoveredText">০.০ কিমি সম্পন্ন</span>
-          <span style="color: var(--text-muted); margin: 0 6px;">|</span>
-          <span id="distRemainingText">৯৬.৪ কিমি বাকি</span>
+        <div class="controls">
+          <button id="btnSpeakNow" class="ctl ctl-primary ctl-speak" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>
+            <span id="speakBtnText">লোকেশন জানুন</span>
+            <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+          </button>
         </div>
-      </div>
+      </footer>
 
-      <!-- Testing & Simulation Controls -->
-      <div class="sim-toolbar">
-        <button id="btnSpeakNow" class="btn-ctrl btn-primary" title="ভয়েস ঘোষণা শুনুন">
-          <span>📢</span>
-          <span id="speakBtnText">ঘোষণা শুনুন</span>
-        </button>
+    </main>
+  </div>
 
-        <button id="btnAutoDrive" class="btn-ctrl btn-auto active" title="গতির সাথে স্বয়ংক্রিয়ভাবে চলুন">
-          <span id="autoIcon">⏸</span>
-          <span id="autoText">অটো চলমান (৫০x)</span>
-        </button>
-
-        <button id="btnToggleJam" class="btn-ctrl btn-jam" title="ট্রাফিক জ্যাম সিমুলেশন চালু/বন্ধ করুন">
-          <span id="jamIcon">🚦</span>
-          <span id="jamText">জ্যাম সিমুলেশন</span>
-        </button>
-
-        <button id="btnPrevSim" class="btn-ctrl" title="পূর্ববর্তী স্টপ">
-          <span>◀</span>
-          <span>আগের স্টপ</span>
-        </button>
-
-        <button id="btnNextSim" class="btn-ctrl" title="পরবর্তী স্টপ">
-          <span>পরের স্টপ</span>
-          <span>▶</span>
-        </button>
-
-        <span class="sim-counter-pill" id="simCounter">১ / ৩৪</span>
-
-        <button id="btnResetTrip" class="btn-ctrl" title="যাত্রার শুরুতে যান">
-          <span>🔄</span>
-          <span>রিসেট</span>
-        </button>
-      </div>
-
-    </footer>
-
-  </main>
-
-  <!-- Scripts -->
   <script src="config.js"></script>
   <script src="routeData.js"></script>
   <script src="etaEngine.js"></script>
