@@ -12,7 +12,10 @@
       "icon": "./assets/images/app_icon.png",
       "supportsTablet": true,
       "infoPlist": {
-        "UIBackgroundModes": ["location", "fetch"],
+        "UIBackgroundModes": [
+          "location",
+          "fetch"
+        ],
         "NSLocationWhenInUseUsageDescription": "আপনার বাবার কাছে আপনার বাসের অবস্থান শেয়ার করতে লোকেশন প্রয়োজন।",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "বাসে ভ্রমণকালে ব্যাকগ্রাউন্ডে বাবার টিভিতে আপনার বাসের অবস্থান শেয়ার করতে লোকেশন প্রয়োজন।"
       }
@@ -52,6 +55,13 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "162c8e74-912a-4ac9-b054-65a87e9e6a6a"
+      }
+    },
+    "owner": "reed_z"
   }
 }

@@ -55,6 +55,7 @@
   let liveStatus = '';
   let liveArrived = false;
   let liveSpeedKmh = null;
+  let liveZeroStreak = 0;
   let liveTracking = false;
   let liveMajorStopIds = [];
   let lastLiveStopId = null;
@@ -393,7 +394,7 @@
     // Interpolate GPS for the ETA engine
     const interpLat = cp.lat + (nextCp.lat - cp.lat) * frac;
     const interpLng = cp.lng + (nextCp.lng - cp.lng) * frac;
-    const speedKmh = isLiveMode && liveSpeedKmh !== null ? liveSpeedKmh : getSpeedForIndex(idx);
+    const speedKmh = isLiveMode ? (liveSpeedKmh ?? 0) : getSpeedForIndex(idx);
     const state = window.EtaEngine.analyzePosition(interpLat, interpLng, speedKmh, cps, isJamSimulated);
     state.closestIndex = idx;
     state.currentCheckpoint = cp;
@@ -403,9 +404,9 @@
     state.isFinalArrival = idx === cps.length - 1;
     lastState = state;
 
-    // 0 km/h means the bus is stuck in traffic (live or simulated).
+    // 0 km/h for two consecutive samples = genuinely stuck (avoids one bad fix)
     const stopped = isLiveMode
-      ? liveSpeedKmh !== null && liveSpeedKmh <= 0
+      ? liveZeroStreak >= 2
       : isJamSimulated || state.isStuckInJam;
     const jamActive = stopped;
     state.isStuckInJam = stopped;
@@ -710,6 +711,7 @@
     setText(speedValue, '—');
     updateNextBadge('—', 'অপেক্ষায়', 'bus');
     document.body.dataset.mode = 'bus';
+    speedBadge.className = 'status-badge badge-speed';
     speedBadge.style.setProperty('--speed', 0);
     if (busImage.className !== 'bus-image bus-stationary') busImage.className = 'bus-image bus-stationary';
   }
@@ -738,6 +740,7 @@
 
         if (!data) {
           liveTracking = false;
+          liveZeroStreak = 0;
           setLiveStatus('idle', 'ডেটা নেই');
           showNotSharing('লোকেশন ডেটা পাওয়া যাচ্ছে না');
           return;
@@ -745,6 +748,7 @@
 
         if (!data.isTracking || !data.lat || !data.lng) {
           liveTracking = false;
+          liveZeroStreak = 0;
           setLiveStatus('idle', 'শেয়ারিং বন্ধ');
           showNotSharing('অবস্থান শেয়ার করা হচ্ছে না');
           return;
@@ -753,6 +757,8 @@
         liveArrived = true;
         liveTracking = true;
         liveSpeedKmh = typeof data.speed === 'number' ? data.speed : null;
+        if (typeof liveSpeedKmh === 'number' && liveSpeedKmh <= 0.5) liveZeroStreak += 1;
+        else liveZeroStreak = 0;
         if (Array.isArray(data.majorStopIds)) liveMajorStopIds = data.majorStopIds;
         lastLiveAt = Date.now();
         setLiveStatus('live', 'লাইভ');

@@ -44,7 +44,7 @@ function pushIntervalMs(): number {
 function buildTrackingOptions(): Location.LocationTaskOptions {
   const interval = pushIntervalMs();
   return {
-    accuracy: Location.Accuracy.Balanced,
+    accuracy: Location.Accuracy.High,
     timeInterval: interval,
     distanceInterval: 0,
     deferredUpdatesInterval: interval,
@@ -58,10 +58,75 @@ function buildTrackingOptions(): Location.LocationTaskOptions {
   };
 }
 
+// --- Speed estimation -------------------------------------------------
+// `coords.speed` is often null/0 on Android even while moving, so we blend it
+// with a distance/time derived speed and smooth the result.
+let prevFix: { lat: number; lng: number; t: number } | null = null;
+let emaKmh = 0;
+let hasEma = false;
+
+function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const R = 6371000;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function resetSpeedState() {
+  prevFix = null;
+  emaKmh = 0;
+  hasEma = false;
+}
+
+function computeSpeedKmh(location: Location.LocationObject): number {
+  const { latitude, longitude, speed, accuracy } = location.coords;
+  const ts = location.timestamp || Date.now();
+  const rawMps =
+    typeof speed === 'number' && Number.isFinite(speed) && speed >= 0 ? speed : null;
+
+  // Distance/time fallback between consecutive fixes
+  let derivedMps: number | null = null;
+  if (prevFix) {
+    const dtSec = (ts - prevFix.t) / 1000;
+    if (dtSec >= 8) {
+      const dist = haversineMeters(prevFix.lat, prevFix.lng, latitude, longitude);
+      const noise = Math.max(12, Math.min(accuracy || 0, 40));
+      if (dist >= noise) derivedMps = dist / dtSec;
+      else if (dist < noise * 0.5) derivedMps = 0;
+    }
+  }
+  prevFix = { lat: latitude, lng: longitude, t: ts };
+
+  let mps = 0;
+  if (rawMps !== null && rawMps > 0.5) {
+    mps = rawMps; // hardware speed is the most reliable when present
+  } else if (derivedMps !== null) {
+    mps = derivedMps; // fallback when speed is missing/zero
+  } else if (rawMps !== null) {
+    mps = rawMps;
+  }
+
+  const kmh = Math.max(0, mps * 3.6);
+  const usedHardware = rawMps !== null && rawMps > 0.5;
+  if (usedHardware) {
+    // Hardware speed can be noisy — smooth it.
+    emaKmh = hasEma ? 0.5 * kmh + 0.5 * emaKmh : kmh;
+  } else {
+    // Distance/time is already an average over the interval — use it directly.
+    emaKmh = kmh;
+  }
+  hasEma = true;
+  return emaKmh < 1.5 ? 0 : Math.round(emaKmh);
+}
+
 // Process GPS update
 export async function processLocationUpdate(location: Location.LocationObject): Promise<JourneyPayload> {
-  const { latitude, longitude, speed, heading, accuracy } = location.coords;
-  const speedKmh = Math.max(0, Math.round((speed || 0) * 3.6));
+  const { latitude, longitude, heading, accuracy } = location.coords;
+  const speedKmh = computeSpeedKmh(location);
 
   const analysis = analyzePosition(latitude, longitude, speedKmh);
   const settings = getAppSettings();
@@ -125,6 +190,7 @@ export async function startLocationTracking(): Promise<boolean> {
   }
 
   trackingActive = true;
+  resetSpeedState();
 
   await initHistory().catch(() => {});
   try {
@@ -177,7 +243,7 @@ export async function triggerManualAnnouncement(): Promise<boolean> {
   if (!trackingActive) return false;
   announceAt = Date.now();
   try {
-    const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+    const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
     await processLocationUpdate(loc);
     return true;
   } catch {
@@ -207,6 +273,7 @@ export async function stopLocationTracking(): Promise<void> {
   }).catch(() => {});
   await stopJourneyInFirebase();
   trackingActive = false;
+  resetSpeedState();
   lastPayload = null;
 }
 
