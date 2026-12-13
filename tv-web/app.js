@@ -530,35 +530,13 @@
   // ---------------------------------------------------------------
 
   let lastFrameTime = performance.now();
-  let lastDashX = null;
   function animationLoop(now) {
     const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
     lastFrameTime = now;
 
-    // 1) Decorative parallax scroll — speed follows the actual bus speed
-    const sceneSpeedKmh = isLiveMode
-      ? (liveTracking && liveSpeedKmh !== null ? liveSpeedKmh : 0)
-      : getSpeedForIndex(indexForKm(coveredKm));
-    const pxPerSec = (!isJamSimulated && !reduceMotion)
-      ? (Math.max(0, sceneSpeedKmh) / 3.6) * pixelsPerMeter * SCENE_TIME_SCALE
-      : 0;
-    if (pxPerSec > 0) {
-      if (dashPeriodPx > 0) {
-        roadOffset = (roadOffset + pxPerSec * dt) % dashPeriodPx;
-        const dx = Math.round(-roadOffset * 100) / 100;
-        if (dx !== lastDashX) {
-          lastDashX = dx;
-          roadDashes.style.transform = `translate3d(${dx}px,0,0)`;
-        }
-      }
-      for (let i = 0; i < layers.length; i++) {
-        const L = layers[i];
-        L.offset = (L.offset + pxPerSec * L.factor * dt) % L.setWidth;
-        L.el.style.transform = `translate3d(${(-L.offset).toFixed(2)}px,0,0)`;
-      }
-    }
+    // The road and scenery are static. Only the bus animates (via CSS).
 
-    // 2) Journey advancement (real km)
+    // 1) Journey advancement (real km)
     if (isAutoDriving && !isJamSimulated && !isLiveMode && coveredKm < totalKm) {
       const idx = indexForKm(coveredKm);
       const speed = getSpeedForIndex(idx);
@@ -567,7 +545,7 @@
       }
     }
 
-    // 3) Route ribbon follows the current position (one transform)
+    // 2) Route ribbon follows the current position (one transform)
     paintRouteRibbon();
 
     // 4) Expensive UI work on a throttle
