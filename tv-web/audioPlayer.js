@@ -15,22 +15,21 @@
      * Unlock audio on TV browser (user click / remote OK button)
      */
     async unlock() {
+      // Mark unlocked first and never await audio playback here.
+      this.isUnlocked = true;
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (AudioCtx) {
           const ctx = new AudioCtx();
           if (ctx.state === 'suspended') {
-            await ctx.resume();
+            ctx.resume().catch(() => {});
           }
         }
-        this.isUnlocked = true;
-        await this.playChimeOnly();
-        return true;
+        void this.playChimeOnly();
       } catch (e) {
         console.warn('Audio unlock warning:', e);
-        this.isUnlocked = true;
-        return true;
       }
+      return true;
     }
 
     playChimeOnly() {

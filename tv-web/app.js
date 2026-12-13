@@ -599,10 +599,11 @@
 
   function setupEventListeners() {
     if (btnUnlockAudio) {
-      btnUnlockAudio.addEventListener('click', async () => {
-        await audioPlayer.unlock();
+      btnUnlockAudio.addEventListener('click', () => {
+        // Hide immediately — never let audio setup block the UI on slow TVs.
         unlockOverlay.classList.add('hidden');
         resetAnnouncementTimer();
+        void audioPlayer.unlock();
       });
     }
 
