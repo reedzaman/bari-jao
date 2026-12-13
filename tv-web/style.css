@@ -79,6 +79,10 @@ body {
 body::before {
   content: "";
   position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   z-index: -2;
   background:
@@ -92,6 +96,10 @@ body::before {
 body::after {
   content: "";
   position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   z-index: -1;
   background-image: radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px);
@@ -404,6 +412,10 @@ body.is-offline .scene { opacity: 0.5; transition: opacity 0.6s ease; }
 .bld::after {
   content: "";
   position: absolute;
+  top: 6px;
+  right: 5px;
+  bottom: 4px;
+  left: 5px;
   inset: 6px 5px 4px;
   background-image: radial-gradient(rgba(255, 214, 150, 0.5) 1px, transparent 1.5px);
   background-size: 7px 10px;
@@ -512,6 +524,10 @@ body.is-offline .scene { opacity: 0.5; transition: opacity 0.6s ease; }
 /* Road surface: a 3D ribbon that stays put while its markings scroll */
 .road-viewport {
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   perspective: 700px;
   perspective-origin: 50% 40%;
@@ -966,6 +982,10 @@ body.is-announcing .eq i {
 
 .unlock-overlay {
   position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   z-index: 1000;
   display: flex;

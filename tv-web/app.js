@@ -394,7 +394,9 @@
     // Interpolate GPS for the ETA engine
     const interpLat = cp.lat + (nextCp.lat - cp.lat) * frac;
     const interpLng = cp.lng + (nextCp.lng - cp.lng) * frac;
-    const speedKmh = isLiveMode ? (liveSpeedKmh ?? 0) : getSpeedForIndex(idx);
+    const speedKmh = isLiveMode
+      ? (liveSpeedKmh === null || typeof liveSpeedKmh === 'undefined' ? 0 : liveSpeedKmh)
+      : getSpeedForIndex(idx);
     const state = window.EtaEngine.analyzePosition(interpLat, interpLng, speedKmh, cps, isJamSimulated);
     state.closestIndex = idx;
     state.currentCheckpoint = cp;
@@ -718,7 +720,7 @@
   }
 
   function checkFirebaseConfig() {
-    const dbUrl = window.BARI_CONFIG.firebaseDatabaseUrl?.trim();
+    const dbUrl = (window.BARI_CONFIG.firebaseDatabaseUrl || '').trim();
     if (!dbUrl) {
       isLiveMode = false;
       setLiveStatus('sim', 'সিমুলেশন');
