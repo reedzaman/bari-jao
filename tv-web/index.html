@@ -2,132 +2,80 @@
 <html lang="bn">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
   <title>বাড়ি যাও · লাইভ যাত্রা</title>
-  <link rel="stylesheet" href="style.css">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="legacy.css">
   <link href="https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@600;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
-<body data-mode="bus">
+<body>
 
-  <!-- TV remote audio unlock -->
-  <div id="unlockOverlay" class="unlock-overlay">
-    <div class="unlock-card" role="dialog" aria-modal="true" aria-labelledby="unlockTitle">
-      <svg class="unlock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-        <path d="M11 5 6 9H3v6h3l5 4V5z"/>
-        <path d="M16 9a4 4 0 0 1 0 6"/>
-        <path d="M19 6a8 8 0 0 1 0 12"/>
-      </svg>
-      <h2 id="unlockTitle">ভয়েস ঘোষণা চালু করুন</h2>
-      <p>প্রতি স্টপে ও নির্দিষ্ট সময় পর পর বাংলায় ঘোষণা শুনতে রিমোটের OK চাপুন।</p>
-      <button id="btnUnlockAudio" class="btn-start-tv" type="button">
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M8 5v14l11-7z"/></svg>
-        ঘোষণা চালু করুন
-      </button>
-    </div>
-  </div>
+  <div id="viewport">
+    <div id="stage">
 
-  <div class="board">
-
-    <!-- Slim information rail -->
-    <header class="board-rail">
-      <div class="rail-left">
-        <span class="wordmark">বাড়ি যাও</span>
-        <span class="rail-route">
-          <span>ঢাকা বিমানবন্দর</span>
-          <span class="arrow" aria-hidden="true">→</span>
-          <span>কিশোরগঞ্জ</span>
-        </span>
+      <!-- TV remote audio unlock -->
+      <div id="unlock">
+        <div class="card">
+          <h2>ভয়েস ঘোষণা চালু করুন</h2>
+          <p>প্রতি স্টপে ও নির্দিষ্ট সময় পর পর বাংলায় ঘোষণা শুনতে রিমোটের OK চাপুন।</p>
+          <button id="btnUnlock" type="button">ঘোষণা চালু করুন</button>
+        </div>
       </div>
-      <div class="rail-right">
-        <span class="live-chip" id="liveChip"><span class="live-dot" aria-hidden="true"></span><span id="liveState">লাইভ</span></span>
-        <time id="liveClock" class="clock" aria-label="স্থানীয় সময়">--:--</time>
-      </div>
-    </header>
 
-    <main class="stage">
+      <!-- Slim information rail -->
+      <div class="rail">
+        <div class="rail-left">
+          <span class="wordmark">বাড়ি যাও</span>
+          <span class="rail-route">ঢাকা বিমানবন্দর → কিশোরগঞ্জ</span>
+        </div>
+        <div class="rail-right">
+          <span id="liveChip" class="liveChip"><span id="liveDot" class="liveDot"></span><span id="liveState">লাইভ</span></span>
+          <span id="liveClock" class="clock">--:--</span>
+        </div>
+      </div>
 
       <!-- Hero status -->
-      <section class="hero">
-        <div class="hero-main">
-          <p class="hero-caption" id="locationCaption">বর্তমান অবস্থান</p>
-          <h1 class="hero-stop" id="currentLocationText" aria-live="polite">ঢাকা বিমানবন্দর</h1>
+      <div class="hero">
+        <div class="caption"><span id="captionSquare" class="captionSquare"></span>বর্তমান অবস্থান</div>
+        <div id="currentLocation" class="heroStop">সংযোগ হচ্ছে…</div>
+        <div id="speedBadge" class="speedBadge">—</div>
+      </div>
 
-          <div class="readouts">
-            <div class="status-badge badge-speed" id="speedBadge">
-              <span id="speedIcon" class="speed-dot" aria-hidden="true"></span>
-              <span id="speedValue" class="speed-value">৪০ কিমি/ঘণ্টা গতি</span>
-            </div>
-          </div>
+      <!-- Next stop -->
+      <div class="nextPanel">
+        <div class="nextEyebrow">পরবর্তী স্টপ</div>
+        <div id="nextStop" class="nextName">—</div>
+        <div id="nextEta" class="nextEta">অপেক্ষায়</div>
+      </div>
+
+      <!-- Static road scene (no parallax) -->
+      <div class="scene">
+        <div class="road"></div>
+        <div class="roadDash"></div>
+        <img id="busImage" class="bus" src="assets/img/bus.png" alt="">
+      </div>
+
+      <!-- Progress + controls -->
+      <div class="panel">
+        <div class="progressHead">
+          <span class="progressLabel">যাত্রার অগ্রগতি</span>
+          <span id="progressPct" class="progressPct">০% সম্পন্ন</span>
+          <span class="progressDist"><span id="distCovered">০.০ কিমি সম্পন্ন</span> · <span id="distRemaining">৯৬ কিমি বাকি</span></span>
         </div>
 
-        <div class="next-panel" id="nextBadge" data-mode="bus">
-          <span class="next-eyebrow">পরবর্তী স্টপ</span>
-          <strong class="next-name" id="nextStopText">উত্তরা আজমপুর</strong>
-          <span class="next-eta" id="etaText">~১০ মিনিট বাকি</span>
-        </div>
-      </section>
-
-      <!-- Decorative parallax road scene (independent of journey progress) -->
-      <section class="scene" aria-hidden="true">
-        <div class="scenery far" id="layerFar"></div>
-        <div class="scenery mid" id="layerMid"></div>
-        <div class="scenery near" id="layerNear"></div>
-        <div class="scenery fore" id="layerFore"></div>
-        <div class="road-viewport">
-          <div class="road">
-            <div class="road-dashes" id="roadDashes"></div>
-          </div>
-        </div>
-        <div class="bus-anchor">
-          <span class="streaks"><i></i><i></i><i></i></span>
-          <img id="busImage" src="assets/img/bus.png" class="bus-image bus-moving" alt="">
-          <span class="bus-shadow"></span>
-        </div>
-      </section>
-
-      <!-- Journey progress + controls -->
-      <footer class="panel">
-        <div class="route-progress">
-          <div class="route-head">
-            <span class="route-label">যাত্রার অগ্রগতি</span>
-            <span class="route-pct" id="progressPercentageText">০% সম্পন্ন</span>
-            <span class="route-dist">
-              <span id="distCoveredText">০.০ কিমি সম্পন্ন</span>
-              <span class="route-sep" aria-hidden="true">·</span>
-              <span id="distRemainingText">৯৬ কিমি বাকি</span>
-            </span>
-          </div>
-
-          <div class="route-viewport" id="routeViewport">
-            <div class="route-ribbon" id="routeRibbon"></div>
-            <span class="route-center" aria-hidden="true"></span>
-            <div class="route-edge-next" id="routeEdgeNext" hidden>
-              <span class="route-edge-arrow" aria-hidden="true">→</span>
-              <span class="route-edge-name" id="routeEdgeName">পরবর্তী</span>
-              <span class="route-edge-dist" id="routeEdgeDist"></span>
-            </div>
-          </div>
+        <div id="routeViewport" class="routeViewport">
+          <div id="routeRibbon" class="routeRibbon"><div class="routeBase"></div></div>
+          <div class="routeCenter"></div>
         </div>
 
-        <div class="controls">
-          <button id="btnSpeakNow" class="ctl ctl-primary ctl-speak" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>
-            <span id="speakBtnText">লোকেশন জানুন</span>
-            <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
-          </button>
-        </div>
-      </footer>
+        <button id="btnSpeak" class="btnSpeak" type="button"><span id="speakBtnText">লোকেশন জানুন</span></button>
+      </div>
 
-    </main>
+    </div>
   </div>
 
   <script src="config.js"></script>
   <script src="routeData.js"></script>
-  <script src="etaEngine.js"></script>
-  <script src="audioPlayer.js"></script>
-  <script src="app.js"></script>
+  <script src="legacy.js"></script>
 </body>
 </html>
