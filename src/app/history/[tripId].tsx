@@ -16,6 +16,7 @@ import { buildTripExport, getTrip, TripData } from '@/services/historyStore';
 import { loadAppSettings } from '@/services/settings';
 import { setFirebaseDatabaseUrl } from '@/services/firebaseClient';
 import { shareJson } from '@/services/exportTrips';
+import { JourneyMap } from '@/components/JourneyMap';
 import { formatDateTime, formatDistance, formatDuration } from '@/utils/historyFormat';
 
 const C = {
@@ -80,6 +81,7 @@ export default function TripDetailScreen() {
   }, [tripId]);
 
   const chartW = Math.max(240, Math.min(width, 720) - 68);
+  const mapH = Math.max(300, Math.min(400, Math.round(Math.min(width, 720) * 0.6)));
   const meta = trip?.meta;
   const samples = trip?.samples || [];
   const st = statusLabel(meta?.status);
@@ -170,8 +172,14 @@ export default function TripDetailScreen() {
             </View>
           </View>
 
+          {/* Map */}
+          <Text style={styles.sectionTitle}>ম্যাপ</Text>
+          <View style={[styles.mapCard, { height: mapH }]}>
+            <JourneyMap samples={samples} />
+          </View>
+
           {/* Route visualization */}
-          <Text style={styles.sectionTitle}>রুট</Text>
+          <Text style={styles.sectionTitle}>রুট স্কেচ</Text>
           <View style={styles.chartCard}>
             {samples.length === 0 ? (
               <Text style={styles.chartEmpty}>কোনো লোকেশন নমুনা নেই।</Text>
@@ -278,6 +286,10 @@ const styles = StyleSheet.create({
   statValue: { color: C.cream, fontSize: 14.5, fontWeight: '800' },
 
   sectionTitle: { color: C.cream, fontSize: 13, fontWeight: '800', letterSpacing: 0.5, marginTop: 8 },
+  mapCard: {
+    backgroundColor: C.panel, borderWidth: 1, borderColor: C.line,
+    borderRadius: 14, overflow: 'hidden',
+  },
   chartCard: {
     backgroundColor: C.panel, borderWidth: 1, borderColor: C.line, borderRadius: 14,
     padding: 14, alignItems: 'center',
