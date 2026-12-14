@@ -1,7 +1,8 @@
+/* eslint-disable no-var */
 // TV Web Dashboard Configuration
 // Paste your Firebase Realtime Database URL below.
 // Example: "https://your-project-default-rtdb.firebaseio.com"
-const BARI_CONFIG = {
+var BARI_CONFIG = {
   // If left empty or null, the dashboard can run in offline/simulation mode
   firebaseDatabaseUrl: 'https://bari-jao-default-rtdb.asia-southeast1.firebasedatabase.app',
 
