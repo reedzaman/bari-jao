@@ -1,6 +1,5 @@
-/* eslint-disable no-var */
 // Route Checkpoints for TV Web Dashboard
-var ROUTE_CHECKPOINTS = [
+const ROUTE_CHECKPOINTS = [
   {
     id: 'dhaka_airport',
     name: 'Dhaka Airport',
