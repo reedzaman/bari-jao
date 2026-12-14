@@ -1,5 +1,6 @@
 /* eslint-disable no-var */
 // Bari Jao TV — legacy controller.
+// Loaded by tv-web/index.html, the default page served on GitHub Pages.
 // ES5 only: no let/const, arrows, classes, template literals, async, fetch, Promise.
 // Works on old Chromium and Presto-era engines. No parallax; static scene.
 (function () {
