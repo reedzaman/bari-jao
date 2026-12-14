@@ -1,6 +1,7 @@
-import { JourneyPayload } from '@/types/journey';
+import { AudioSettings, JourneyPayload } from '@/types/journey';
 
-let activeDatabaseUrl = (process.env.EXPO_PUBLIC_FIREBASE_DB_URL || '').trim().replace(/\/+$/, '');
+const ENV_DATABASE_URL = (process.env.EXPO_PUBLIC_FIREBASE_DB_URL || '').trim().replace(/\/+$/, '');
+let activeDatabaseUrl = ENV_DATABASE_URL;
 
 // Locked Realtime Database path (security by obscurity, Option A).
 // Must match the token used in tv-web/config.js and database.rules.json.
@@ -12,8 +13,13 @@ const JOURNEY_PATH = (
 
 const journeyEndpoint = () => `${activeDatabaseUrl}/${JOURNEY_PATH}.json`;
 
+export function getEnvFirebaseDatabaseUrl(): string {
+  return ENV_DATABASE_URL;
+}
+
 export function setFirebaseDatabaseUrl(url: string) {
-  activeDatabaseUrl = url.trim().replace(/\/+$/, '');
+  const cleaned = url.trim().replace(/\/+$/, '');
+  activeDatabaseUrl = cleaned || ENV_DATABASE_URL;
 }
 
 export function getFirebaseDatabaseUrl(): string {
@@ -55,12 +61,41 @@ export async function pushLocationToFirebase(payload: JourneyPayload): Promise<b
   }
 }
 
+export async function pushSettingsToFirebase(settings: {
+  audio: AudioSettings;
+  majorStopIds: string[];
+  pushIntervalSec: number;
+}): Promise<boolean> {
+  if (!activeDatabaseUrl) return false;
+  const endpoint = journeyEndpoint();
+  try {
+    const response = await fetch(endpoint, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        audioConfig: settings.audio,
+        majorStopIds: settings.majorStopIds,
+        pushIntervalSec: settings.pushIntervalSec,
+        settingsUpdatedAt: Date.now(),
+      }),
+    });
+    if (!response.ok) {
+      console.warn('[FirebaseClient] Settings sync failed with status:', response.status);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.warn('[FirebaseClient] Settings sync error:', error);
+    return false;
+  }
+}
+
 export async function stopJourneyInFirebase(): Promise<boolean> {
   if (!activeDatabaseUrl) return true;
   const endpoint = journeyEndpoint();
   try {
     await fetch(endpoint, {
-      method: 'PUT',
+      method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         isTracking: false,

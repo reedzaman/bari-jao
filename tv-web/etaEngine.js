@@ -26,10 +26,26 @@
     return R * c;
   }
 
+  const SPEED_AUDIO_BUCKETS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 70, 80];
+
   function roundToAudioBucket(val, minBucket = 5, maxBucket = 60, step = 5) {
     if (val <= minBucket) return minBucket;
     if (val >= maxBucket) return maxBucket;
     return Math.round(val / step) * step;
+  }
+
+  function roundToSpeedAudioBucket(val) {
+    const v = Number(val) || 0;
+    let best = SPEED_AUDIO_BUCKETS[0];
+    let bestDiff = Math.abs(v - best);
+    for (let i = 1; i < SPEED_AUDIO_BUCKETS.length; i++) {
+      const diff = Math.abs(v - SPEED_AUDIO_BUCKETS[i]);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        best = SPEED_AUDIO_BUCKETS[i];
+      }
+    }
+    return best;
   }
 
   /**
@@ -167,7 +183,7 @@
       currentSpeedKmh: effectiveSpeed,
       estimatedMinutesToNext,
       audioRoundedMinutes: estimatedMinutesToNext ? roundToAudioBucket(estimatedMinutesToNext, 5, 60, 5) : null,
-      audioRoundedSpeed: effectiveSpeed > 0 ? roundToAudioBucket(effectiveSpeed, 5, 80, 5) : 5,
+      audioRoundedSpeed: effectiveSpeed > 0 ? roundToSpeedAudioBucket(effectiveSpeed) : 5,
       isStuckInJam,
       isRickshaw,
       isGaital,

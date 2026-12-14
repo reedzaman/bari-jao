@@ -1,6 +1,35 @@
-// Gapless Audio Announcement Engine for Bari Jao (Simplified Natural Phrases)
+// Gapless Audio Announcement Engine for Bari Jao (Dynamically Configurable)
 (function (global) {
   'use strict';
+
+  const DEFAULT_CONFIG = {
+    enabled: true,
+    playChime: true,
+    announceLocation: true,
+    announceSpeed: true,
+    announceNextStop: true,
+    announceEta: true,
+    announceSpecialAlerts: true,
+    intervalMinutes: 15,
+  };
+
+  function normalizeConfig(cfg) {
+    const src = cfg && typeof cfg === 'object' ? cfg : {};
+    return {
+      enabled: typeof src.enabled === 'boolean' ? src.enabled : DEFAULT_CONFIG.enabled,
+      playChime: typeof src.playChime === 'boolean' ? src.playChime : DEFAULT_CONFIG.playChime,
+      announceLocation: typeof src.announceLocation === 'boolean' ? src.announceLocation : DEFAULT_CONFIG.announceLocation,
+      announceSpeed: typeof src.announceSpeed === 'boolean' ? src.announceSpeed : DEFAULT_CONFIG.announceSpeed,
+      announceNextStop: typeof src.announceNextStop === 'boolean' ? src.announceNextStop : DEFAULT_CONFIG.announceNextStop,
+      announceEta: typeof src.announceEta === 'boolean' ? src.announceEta : DEFAULT_CONFIG.announceEta,
+      announceSpecialAlerts:
+        typeof src.announceSpecialAlerts === 'boolean' ? src.announceSpecialAlerts : DEFAULT_CONFIG.announceSpecialAlerts,
+      intervalMinutes:
+        typeof src.intervalMinutes === 'number' && Number.isFinite(src.intervalMinutes) && src.intervalMinutes >= 0
+          ? src.intervalMinutes
+          : DEFAULT_CONFIG.intervalMinutes,
+    };
+  }
 
   class BariAudioPlayer {
     constructor() {
@@ -9,6 +38,42 @@
       this.isUnlocked = false;
       this.currentAudio = null;
       this.onStatusChange = null;
+      this.config = normalizeConfig(DEFAULT_CONFIG);
+      this.preloaded = new Map();
+    }
+
+    setConfig(cfg) {
+      this.config = normalizeConfig(cfg);
+      if (!this.config.enabled) {
+        if (this.isPlaying) this.stop();
+        this.preloaded.clear();
+      }
+      return this.config;
+    }
+
+    /**
+     * Dynamically preload only the assets needed for the current settings & state.
+     */
+    syncPreload(clipFilenames) {
+      if (!this.config.enabled || !Array.isArray(clipFilenames) || !clipFilenames.length) {
+        this.preloaded.clear();
+        return;
+      }
+      const keep = new Set(clipFilenames);
+      for (const key of this.preloaded.keys()) {
+        if (!keep.has(key)) this.preloaded.delete(key);
+      }
+      for (const filename of keep) {
+        if (!this.preloaded.has(filename)) {
+          try {
+            const a = new Audio(`audio/${filename}`);
+            a.preload = 'auto';
+            this.preloaded.set(filename, a);
+          } catch (e) {
+            console.warn(`Audio preload warning on ${filename}:`, e);
+          }
+        }
+      }
     }
 
     /**
@@ -25,7 +90,9 @@
             ctx.resume().catch(() => {});
           }
         }
-        void this.playChimeOnly();
+        if (this.config.enabled && this.config.playChime) {
+          void this.playChimeOnly();
+        }
       } catch (e) {
         console.warn('Audio unlock warning:', e);
       }
@@ -33,77 +100,92 @@
     }
 
     playChimeOnly() {
+      if (!this.config.enabled || !this.config.playChime) return Promise.resolve(false);
       return this.playClipSequence(['prefix_intro_chime.wav']);
     }
 
     /**
-     * Build the audio clip sequence based on journey state:
-     * - "Reed er bortoman obosthan" + stop name
-     * - "Poroborti sthan" + stop name
-     * - "Pouchate shomoy lagte pare pray <X> minute" (single continuous clip)
-     * - "Bus er bortoman goti <X> kilometer proti ghonta" (single continuous clip)
-     * - Clock time completely discarded
+     * Build the audio clip sequence dynamically based on journey state and app audioConfig.
      */
-    buildSequence(state) {
-      if (!state) return [];
-      const clips = ['prefix_intro_chime.wav'];
+    buildSequence(state, configOverride) {
+      const cfg = configOverride ? normalizeConfig(configOverride) : this.config;
+      if (!state || !cfg.enabled) return [];
+
+      const content = [];
 
       // 1. Final Destination Alert (50m from home)
       if (state.isFinalArrival) {
-        clips.push('special_final_50m.mp3');
-        return clips;
+        if (cfg.announceSpecialAlerts) {
+          content.push('special_final_50m.mp3');
+        } else if (cfg.announceLocation && state.currentCheckpoint && state.currentCheckpoint.audioId) {
+          content.push('prefix_location.mp3');
+          content.push(`${state.currentCheckpoint.audioId}.mp3`);
+        }
       }
-
       // 2. Gaital Bus Stand (Transit switch from Bus to Rickshaw)
-      if (state.isGaital || (state.currentCheckpoint && state.currentCheckpoint.id === 'gaital_bus_stand')) {
-        clips.push('special_gaital.mp3');
-        return clips;
+      else if (state.isGaital || (state.currentCheckpoint && state.currentCheckpoint.id === 'gaital_bus_stand')) {
+        if (cfg.announceSpecialAlerts) {
+          content.push('special_gaital.mp3');
+        } else if (cfg.announceLocation && state.currentCheckpoint && state.currentCheckpoint.audioId) {
+          content.push('prefix_location.mp3');
+          content.push(`${state.currentCheckpoint.audioId}.mp3`);
+        }
       }
-
       // 3. Rickshaw Phase (Inside Kishoreganj town)
-      if (state.isRickshaw) {
-        clips.push('prefix_location.mp3');
-        clips.push(`${state.currentCheckpoint.audioId}.mp3`);
-        clips.push('rikshaw_moving.mp3');
-        return clips;
+      else if (state.isRickshaw) {
+        if (cfg.announceLocation) {
+          content.push('prefix_location.mp3');
+          if (state.currentCheckpoint && state.currentCheckpoint.audioId) {
+            content.push(`${state.currentCheckpoint.audioId}.mp3`);
+          }
+          content.push('rikshaw_moving.mp3');
+        }
       }
-
       // 4. Highway Bus Phase
-      // Sentence 1: Location ("রিদের বর্তমান অবস্থান" + স্টপেজ নাম)
-      clips.push('prefix_location.mp3');
-      clips.push(`${state.currentCheckpoint.audioId}.mp3`);
+      else {
+        if (cfg.announceLocation) {
+          content.push('prefix_location.mp3');
+          if (state.currentCheckpoint && state.currentCheckpoint.audioId) {
+            content.push(`${state.currentCheckpoint.audioId}.mp3`);
+          }
+        }
 
-      // Sentence 2: Speed (সম্পূর্ণ একটি বাক্য: "বাসের বর্তমান গতি ... কিলোমিটার প্রতি ঘণ্টা" বা "বাসটি এখন জ্যামে আটকে আছে")
-      if (state.isStuckInJam) {
-        clips.push('speed_jam.mp3');
-      } else {
-        const speedBucket = state.audioRoundedSpeed || 30;
-        clips.push(`speed_${speedBucket}.mp3`);
+        // Speed ("বাসের বর্তমান গতি ... কিলোমিটার প্রতি ঘণ্টা" বা "বাসটি ধীর গতিতে চলছে")
+        if (cfg.announceSpeed) {
+          if (state.isStuckInJam) {
+            content.push('speed_jam.mp3');
+          } else {
+            const speedBucket = state.audioRoundedSpeed || 30;
+            content.push(`speed_${speedBucket}.mp3`);
+          }
+        }
+
+        if (cfg.announceNextStop && state.nextCheckpoint) {
+          content.push('prefix_next_stop.mp3');
+          if (state.nextCheckpoint.audioId) {
+            content.push(`${state.nextCheckpoint.audioId}.mp3`);
+          }
+        }
+
+        if (cfg.announceEta && state.audioRoundedMinutes) {
+          content.push(`eta_${state.audioRoundedMinutes}.mp3`);
+        }
       }
 
-      // Sentence 3: Next Stop ("পরবর্তী স্থান" + স্টপেজ নাম)
-      if (state.nextCheckpoint) {
-        clips.push('prefix_next_stop.mp3');
-        clips.push(`${state.nextCheckpoint.audioId}.mp3`);
-      }
-
-      // Sentence 4: Estimated Duration to Next Stop (সম্পূর্ণ একটি বাক্য: "পৌঁছাতে সময় লাগতে পারে প্রায় ... মিনিট")
-      if (state.audioRoundedMinutes) {
-        const etaBucket = state.audioRoundedMinutes;
-        clips.push(`eta_${etaBucket}.mp3`);
-      }
-
-      // Notice: Target Clock Time is completely removed per user instruction.
-
-      return clips;
+      if (!content.length) return [];
+      const clips = [];
+      if (cfg.playChime) clips.push('prefix_intro_chime.wav');
+      return clips.concat(content);
     }
 
     /**
      * Play an array of clip filenames sequentially
      */
     async playClipSequence(clipFilenames) {
-      if (!this.isUnlocked) {
-        console.log('Audio not yet unlocked by user interaction.');
+      if (!this.isUnlocked || !this.config.enabled) {
+        return false;
+      }
+      if (!clipFilenames || !clipFilenames.length) {
         return false;
       }
 
@@ -115,11 +197,11 @@
       if (this.onStatusChange) this.onStatusChange(true, clipFilenames);
 
       for (let i = 0; i < clipFilenames.length; i++) {
-        if (!this.isPlaying) break;
+        if (!this.isPlaying || !this.config.enabled) break;
         const filename = clipFilenames[i];
         const audioUrl = `audio/${filename}`;
         try {
-          await this.playSingleClip(audioUrl);
+          await this.playSingleClip(audioUrl, filename);
         } catch (err) {
           console.warn(`Failed to play clip: ${filename}`, err);
         }
@@ -130,25 +212,33 @@
       return true;
     }
 
-    playSingleClip(url) {
+    playSingleClip(url, filename) {
       return new Promise((resolve) => {
-        const audio = new Audio(url);
+        const cached = filename ? this.preloaded.get(filename) : null;
+        const audio = cached || new Audio(url);
+        try {
+          audio.currentTime = 0;
+        } catch {
+          // ignore if metadata not loaded yet
+        }
         this.currentAudio = audio;
 
-        audio.onended = () => {
-          this.currentAudio = null;
+        const finish = () => {
+          audio.onended = null;
+          audio.onerror = null;
+          if (this.currentAudio === audio) this.currentAudio = null;
           resolve();
         };
 
+        audio.onended = finish;
         audio.onerror = (e) => {
           console.warn(`Audio load error on ${url}`, e);
-          this.currentAudio = null;
-          resolve();
+          finish();
         };
 
         audio.play().catch((e) => {
           console.warn(`Autoplay blocked: ${url}`, e);
-          resolve();
+          finish();
         });
       });
     }
@@ -163,5 +253,6 @@
     }
   }
 
+  BariAudioPlayer.DEFAULT_CONFIG = DEFAULT_CONFIG;
   global.BariAudioPlayer = BariAudioPlayer;
 })(typeof window !== 'undefined' ? window : global);

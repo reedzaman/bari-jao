@@ -48,10 +48,14 @@
         <div id="nextEta" class="nextEta">অপেক্ষায়</div>
       </div>
 
-      <!-- Static road scene (no parallax) -->
+      <!-- Curved rainbow road with speed-driven stripes -->
       <div class="scene">
-        <div class="road"></div>
-        <div class="roadDash"></div>
+        <svg class="roadSvg" viewBox="0 0 1280 208" width="1280" height="208" aria-hidden="true">
+          <path d="M -40 192 Q 640 96 1320 192" stroke="#131C23" stroke-width="88" fill="none" />
+          <path d="M -40 148 Q 640 52 1320 148" stroke="#3A4A55" stroke-width="2.5" fill="none" />
+          <path d="M -40 236 Q 640 140 1320 236" stroke="#2A3740" stroke-width="2.5" fill="none" />
+          <path id="roadDashPath" d="M -40 192 Q 640 96 1320 192" stroke="#6E808B" stroke-width="4" stroke-dasharray="36 28" stroke-linecap="round" stroke-dashoffset="0" fill="none" />
+        </svg>
         <img id="busImage" class="bus" src="assets/img/bus.png" alt="">
       </div>
 
@@ -68,8 +72,18 @@
           <div class="routeCenter"></div>
         </div>
 
+        <div id="settingsCard" class="settingsCard" aria-label="অ্যাপ সেটিংস">
+          <span class="settingsTag" id="settingsSyncTag">সেটিংস</span>
+          <span id="settingsSummary" class="settingsSummary">—</span>
+        </div>
+
         <button id="btnSpeak" class="btnSpeak" type="button"><span id="speakBtnText">লোকেশন জানুন</span></button>
       </div>
+
+      <!-- Tiny looping video (matches dark background) to keep TV display awake -->
+      <video id="keepAwakeVideo" class="keepAwake" loop="loop" muted="muted" playsinline="playsinline" webkit-playsinline="webkit-playsinline" preload="auto" width="16" height="16" aria-hidden="true">
+        <source src="assets/keepawake.mp4" type="video/mp4">
+      </video>
 
     </div>
   </div>

@@ -201,7 +201,7 @@ body {
   margin-top: 10px;
 }
 
-/* ---------- Static scene (no parallax) ---------- */
+/* ---------- Curved rainbow road scene ---------- */
 .scene {
   position: absolute;
   top: 284px;
@@ -211,31 +211,32 @@ body {
   overflow: hidden;
 }
 
-.road {
+.roadSvg {
   position: absolute;
   left: 0;
-  right: 0;
-  bottom: 34px;
-  height: 120px;
-  background: #131C23;
-  border-top: 2px solid #3A4A55;
-  border-bottom: 2px solid #2A3740;
-}
-
-.roadDash {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 93px;
-  border-top: 3px dashed #55656F;
+  top: 0;
+  width: 1280px;
+  height: 208px;
+  display: block;
 }
 
 .bus {
   position: absolute;
   left: 50%;
-  bottom: 44px;
+  bottom: 66px;
   width: 300px;
   margin-left: -150px;
+}
+
+/* Tiny keep-awake video matching #090D10 background (kept rendered so TV won't sleep) */
+.keepAwake {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  opacity: 0.05;
+  pointer-events: none;
 }
 
 /* ---------- Bottom panel ---------- */
@@ -391,6 +392,39 @@ body {
 .btnSpeak:focus {
   outline: 2px solid #F2ECE1;
   outline-offset: 2px;
+}
+
+.btnSpeak.isMuted {
+  background: #1A242B;
+  color: #6B7B84;
+}
+
+/* ---------- Subtle app settings card (intentionally low-contrast) ---------- */
+.settingsCard {
+  position: absolute;
+  left: 32px;
+  right: 250px;
+  bottom: 12px;
+  padding: 6px 10px;
+  background: #0B1014;
+  border: 1px solid #151F26;
+  border-radius: 6px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #55656E;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.settingsTag {
+  color: #46555E;
+  margin-right: 8px;
+  font-weight: 600;
+}
+
+.settingsSummary {
+  color: #5D6E77;
 }
 
 /* ---------- Audio unlock overlay ---------- */

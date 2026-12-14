@@ -146,6 +146,8 @@ export async function processLocationUpdate(location: Location.LocationObject): 
     estimatedMinutesToNext: analysis.estimatedMinutesToNext,
     mode: analysis.currentCheckpoint.mode,
     majorStopIds: settings.majorStopIds,
+    pushIntervalSec: settings.pushIntervalSec,
+    audioConfig: settings.audio,
     announceAt: announceAt || undefined,
   };
 
@@ -248,7 +250,15 @@ export async function triggerManualAnnouncement(): Promise<boolean> {
     return true;
   } catch {
     if (lastPayload) {
-      const payload: JourneyPayload = { ...lastPayload, timestamp: Date.now(), announceAt };
+      const settings = getAppSettings();
+      const payload: JourneyPayload = {
+        ...lastPayload,
+        timestamp: Date.now(),
+        majorStopIds: settings.majorStopIds,
+        pushIntervalSec: settings.pushIntervalSec,
+        audioConfig: settings.audio,
+        announceAt,
+      };
       notifyListeners(payload);
       await pushLocationToFirebase(payload);
       return true;

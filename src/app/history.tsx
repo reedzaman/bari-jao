@@ -101,7 +101,7 @@ export default function HistoryScreen() {
         if (result === 'unavailable') {
           Alert.alert('শেয়ার করা যায়নি', 'এই ডিভাইসে ফাইল শেয়ারিং উপলব্ধ নেই।');
         }
-      } catch (e) {
+      } catch {
         Alert.alert('ব্যর্থ হয়েছে', 'ইতিহাস এক্সপোর্ট করা যায়নি।');
       } finally {
         setExporting(false);

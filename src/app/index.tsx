@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -62,9 +62,9 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(false);
   const [payload, setPayload] = useState<JourneyPayload | null>(null);
   const [firebaseUrl, setFirebaseUrl] = useState(getFirebaseDatabaseUrl());
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
 
-  const pulse = useRef(new Animated.Value(0)).current;
+  const [pulse] = useState(() => new Animated.Value(0));
 
   const applySettings = useCallback(async () => {
     const s = await loadAppSettings();
@@ -75,10 +75,6 @@ export default function HomeScreen() {
       setFirebaseUrl(getFirebaseDatabaseUrl());
     }
   }, []);
-
-  useEffect(() => {
-    void applySettings();
-  }, [applySettings]);
 
   useFocusEffect(
     useCallback(() => {

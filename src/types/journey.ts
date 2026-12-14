@@ -1,3 +1,22 @@
+export interface AudioSettings {
+  /** Master switch: whether the TV plays voice announcements. */
+  enabled: boolean;
+  /** Play intro chime before announcements. */
+  playChime: boolean;
+  /** Speak current checkpoint location. */
+  announceLocation: boolean;
+  /** Speak bus speed or slow-moving status. */
+  announceSpeed: boolean;
+  /** Speak next checkpoint name. */
+  announceNextStop: boolean;
+  /** Speak estimated minutes to next checkpoint. */
+  announceEta: boolean;
+  /** Speak special alerts (Gaital transit switch & final 50m arrival). */
+  announceSpecialAlerts: boolean;
+  /** Periodic announcement interval in minutes (0 = periodic announcements off). */
+  intervalMinutes: number;
+}
+
 export interface JourneyPayload {
   timestamp: number;
   lat: number;
@@ -15,6 +34,12 @@ export interface JourneyPayload {
   mode: 'bus' | 'transit_switch' | 'rickshaw' | 'arrival';
   /** Configurable "major" checkpoints that force an announcement on the TV. */
   majorStopIds?: string[];
+  /** Location push interval configured in the app (seconds). */
+  pushIntervalSec?: number;
+  /** Dynamic TV audio configuration synced from the app. */
+  audioConfig?: AudioSettings;
+  /** Timestamp of the last settings sync. */
+  settingsUpdatedAt?: number;
   /** Timestamp of the last manual announcement trigger (TV watches for changes). */
   announceAt?: number;
 }

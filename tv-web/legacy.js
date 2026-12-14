@@ -41,6 +41,23 @@
   var routeRibbon = byId('routeRibbon');
   var btnSpeak = byId('btnSpeak');
   var speakBtnText = byId('speakBtnText');
+  var settingsSyncTag = byId('settingsSyncTag');
+  var settingsSummary = byId('settingsSummary');
+  var roadDashPath = byId('roadDashPath');
+  var keepAwakeVideo = byId('keepAwakeVideo');
+
+  var ROAD_DASH_PERIOD = 64;
+  var SPEED_BUCKETS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 70, 80];
+  var DEFAULT_AUDIO_CONFIG = {
+    enabled: true,
+    playChime: true,
+    announceLocation: true,
+    announceSpeed: true,
+    announceNextStop: true,
+    announceEta: true,
+    announceSpecialAlerts: true,
+    intervalMinutes: 15
+  };
 
   var cumulative = [];
   var totalKm = 1;
@@ -51,6 +68,9 @@
   var liveSpeed = null;
   var zeroStreak = 0;
   var majorStopIds = [];
+  var pushIntervalSec = 30;
+  var settingsSynced = false;
+  var audioConfig = cloneAudioConfig(DEFAULT_AUDIO_CONFIG);
   var lastStopId = null;
   var lastAnnounceAt = null;
   var lastLiveAt = 0;
@@ -62,6 +82,11 @@
   var hasTransform = false;
   var currentState = null;
   var simTimer = null;
+  var livePollNow = null;
+  var roadSpeedKmh = 0;
+  var roadDashOffset = 0;
+  var lastRoadTick = 0;
+  var wakeLockSentinel = null;
   var audio = new LegacyAudio();
 
   // ---------- small helpers ----------
@@ -99,6 +124,96 @@
     if (value <= min) return min;
     if (value >= max) return max;
     return Math.round(value / step) * step;
+  }
+
+  function nearestSpeedBucket(value) {
+    var v = Number(value) || 0;
+    var best = SPEED_BUCKETS[0];
+    var bestDiff = Math.abs(v - best);
+    for (var i = 1; i < SPEED_BUCKETS.length; i++) {
+      var diff = Math.abs(v - SPEED_BUCKETS[i]);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        best = SPEED_BUCKETS[i];
+      }
+    }
+    return best;
+  }
+
+  function cloneAudioConfig(src) {
+    var s = (src && typeof src === 'object') ? src : {};
+    return {
+      enabled: typeof s.enabled === 'boolean' ? s.enabled : DEFAULT_AUDIO_CONFIG.enabled,
+      playChime: typeof s.playChime === 'boolean' ? s.playChime : DEFAULT_AUDIO_CONFIG.playChime,
+      announceLocation: typeof s.announceLocation === 'boolean' ? s.announceLocation : DEFAULT_AUDIO_CONFIG.announceLocation,
+      announceSpeed: typeof s.announceSpeed === 'boolean' ? s.announceSpeed : DEFAULT_AUDIO_CONFIG.announceSpeed,
+      announceNextStop: typeof s.announceNextStop === 'boolean' ? s.announceNextStop : DEFAULT_AUDIO_CONFIG.announceNextStop,
+      announceEta: typeof s.announceEta === 'boolean' ? s.announceEta : DEFAULT_AUDIO_CONFIG.announceEta,
+      announceSpecialAlerts: typeof s.announceSpecialAlerts === 'boolean' ? s.announceSpecialAlerts : DEFAULT_AUDIO_CONFIG.announceSpecialAlerts,
+      intervalMinutes: (typeof s.intervalMinutes === 'number' && isFinite(s.intervalMinutes) && s.intervalMinutes >= 0)
+        ? s.intervalMinutes
+        : DEFAULT_AUDIO_CONFIG.intervalMinutes
+    };
+  }
+
+  function onOff(v) {
+    return v ? 'চালু' : 'বন্ধ';
+  }
+
+  function renderSettingsCard() {
+    var cfg = audioConfig;
+    if (settingsSyncTag) {
+      setText(settingsSyncTag, settingsSynced ? 'অ্যাপ সেটিংস' : 'ডিফল্ট সেটিংস');
+    }
+    if (settingsSummary) {
+      var intervalLabel = cfg.intervalMinutes > 0 ? (bn(cfg.intervalMinutes) + ' মি') : 'বন্ধ';
+      var parts = [
+        'অডিও: ' + onOff(cfg.enabled),
+        'চাইম: ' + onOff(cfg.playChime),
+        'অবস্থান: ' + onOff(cfg.announceLocation),
+        'গতি: ' + onOff(cfg.announceSpeed),
+        'পরবর্তী: ' + onOff(cfg.announceNextStop),
+        'সময়: ' + onOff(cfg.announceEta),
+        'সতর্কতা: ' + onOff(cfg.announceSpecialAlerts),
+        'বিরতি: ' + intervalLabel,
+        'আপডেট: ' + bn(pushIntervalSec) + ' সে',
+        'মেজর স্টপ: ' + bn(majorStopIds.length) + 'টি'
+      ];
+      setText(settingsSummary, parts.join(' · '));
+    }
+    if (btnSpeak) {
+      btnSpeak.className = cfg.enabled ? 'btnSpeak' : 'btnSpeak isMuted';
+    }
+    if (!audio.playing) {
+      setText(speakBtnText, cfg.enabled ? 'লোকেশন জানুন' : 'অডিও বন্ধ');
+    }
+  }
+
+  function applyRemoteSettings(data) {
+    if (!data || typeof data !== 'object') return;
+    var changed = false;
+    if (data.audioConfig && typeof data.audioConfig === 'object') {
+      audioConfig = cloneAudioConfig(data.audioConfig);
+      settingsSynced = true;
+      changed = true;
+    }
+    if (data.majorStopIds && typeof data.majorStopIds.length === 'number') {
+      majorStopIds = data.majorStopIds;
+      settingsSynced = true;
+      changed = true;
+    }
+    if (typeof data.pushIntervalSec === 'number' && data.pushIntervalSec >= 10) {
+      pushIntervalSec = data.pushIntervalSec;
+      settingsSynced = true;
+      changed = true;
+    }
+    if (changed) {
+      if (!audioConfig.enabled && audio.playing) {
+        audio.stop();
+      }
+      renderSettingsCard();
+      preloadNeededAssets();
+    }
   }
 
   // ---------- route model (km based) ----------
@@ -385,7 +500,7 @@
       setText(nextStopEl, 'নিজ বাসা');
       setText(nextEtaEl, '৫০ মিটার বাকি · গেট খোলার প্রস্তুতি নিন');
     } else if (mode === 'jam') {
-      setText(speedBadge, 'বাসটি এখন জ্যামে আটকে আছে');
+      setText(speedBadge, 'বাসটি ধীর গতিতে চলছে');
       setText(nextStopEl, nextCp.banglaName);
       setText(nextEtaEl, bn(cp.distanceToNextKm) + ' কিমি বাকি');
     } else if (mode === 'rickshaw') {
@@ -414,15 +529,98 @@
       stopped: stopped
     };
 
+    roadSpeedKmh = (mode === 'arrival' || stopped) ? 0 : Math.max(0, Number(speed) || 0);
+
     updateRibbon(idx, km);
+    preloadNeededAssets();
   }
 
   function showIdle(message) {
     currentState = null;
+    roadSpeedKmh = 0;
     setText(currentLocation, message);
     setText(speedBadge, '—');
     setText(nextStopEl, '—');
     setText(nextEtaEl, 'অপেক্ষায়');
+  }
+
+  // ---------- curved road stripe animation (ES5, speed-driven) ----------
+
+  function startRoadAnimation() {
+    if (!roadDashPath) return;
+    lastRoadTick = new Date().getTime();
+    setInterval(function () {
+      var now = new Date().getTime();
+      var dt = (now - lastRoadTick) / 1000;
+      lastRoadTick = now;
+      if (dt <= 0) return;
+      if (dt > 0.25) dt = 0.25;
+      if (roadSpeedKmh <= 0.5) return;
+
+      // Map bus speed (km/h) to smooth dash velocity along the arched path.
+      // Increasing stroke-dashoffset shifts dashes right -> left for our right-facing bus.
+      var pxPerSec = Math.min(420, Math.max(24, roadSpeedKmh * 5));
+      roadDashOffset = (roadDashOffset + pxPerSec * dt) % ROAD_DASH_PERIOD;
+      roadDashPath.setAttribute('stroke-dashoffset', roadDashOffset.toFixed(1));
+    }, 33);
+  }
+
+  // ---------- keep TV screen awake (looping video + optional Wake Lock) ----------
+
+  function requestNativeWakeLock() {
+    try {
+      if (navigator && navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+        var req = navigator.wakeLock.request('screen');
+        if (req && typeof req.then === 'function') {
+          req.then(function (sentinel) {
+            wakeLockSentinel = sentinel;
+          }, function () {});
+        }
+      }
+    } catch (_e) {}
+  }
+
+  function ensureKeepAwakePlaying() {
+    requestNativeWakeLock();
+    if (!keepAwakeVideo) return;
+    try {
+      keepAwakeVideo.muted = true;
+      keepAwakeVideo.loop = true;
+      if (keepAwakeVideo.paused) {
+        var p = keepAwakeVideo.play();
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+      }
+    } catch (_e) {}
+  }
+
+  function initKeepAwake() {
+    if (keepAwakeVideo) {
+      keepAwakeVideo.muted = true;
+      keepAwakeVideo.loop = true;
+      // Fallback for old TV browsers that ignore the loop attribute
+      keepAwakeVideo.onended = function () {
+        try {
+          keepAwakeVideo.currentTime = 0;
+          var p = keepAwakeVideo.play();
+          if (p && typeof p.catch === 'function') p.catch(function () {});
+        } catch (_e) {}
+      };
+    }
+
+    ensureKeepAwakePlaying();
+
+    // Watchdog: resume keep-awake video if TV browser ever pauses it
+    setInterval(function () {
+      if (keepAwakeVideo && keepAwakeVideo.paused) {
+        ensureKeepAwakePlaying();
+      }
+    }, 15000);
+
+    if (document.addEventListener) {
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) ensureKeepAwakePlaying();
+      });
+    }
   }
 
   // ---------- audio ----------
@@ -432,6 +630,7 @@
     this.playing = false;
     this.unlocked = false;
     this.el = null;
+    this.cache = {};
     this.onStatus = null;
   }
 
@@ -444,9 +643,34 @@
     return this.el;
   };
 
+  LegacyAudio.prototype.syncPreload = function (files) {
+    var keep = {};
+    var i;
+    if (files && files.length) {
+      for (i = 0; i < files.length; i++) {
+        var f = files[i];
+        keep[f] = true;
+        if (!this.cache[f]) {
+          try {
+            var a = document.createElement('audio');
+            a.preload = 'auto';
+            a.src = 'audio/' + f;
+            this.cache[f] = a;
+          } catch (_e) {}
+        }
+      }
+    }
+    for (var k in this.cache) {
+      if (this.cache.hasOwnProperty(k) && !keep[k]) {
+        delete this.cache[k];
+      }
+    }
+  };
+
   LegacyAudio.prototype.play = function (list) {
     if (!this.unlocked) return false;
-    this.queue = list ? list.slice(0) : [];
+    if (!list || !list.length) return false;
+    this.queue = list.slice(0);
     this.playing = true;
     if (this.onStatus) this.onStatus(true);
     this._next();
@@ -487,57 +711,99 @@
     if (this.onStatus) this.onStatus(false);
   };
 
-  function buildSequence(st) {
-    if (!st) return [];
-    var clips = ['prefix_intro_chime.wav'];
+  function buildSequence(st, cfg) {
+    var c = cfg || audioConfig;
+    if (!st || !c || !c.enabled) return [];
+    var content = [];
 
     if (st.mode === 'arrival') {
-      clips.push('special_final_50m.mp3');
-      return clips;
-    }
-    if (st.cp && st.cp.id === 'gaital_bus_stand') {
-      clips.push('special_gaital.mp3');
-      return clips;
-    }
-    if (st.mode === 'rickshaw') {
-      clips.push('prefix_location.mp3');
-      if (st.cp && st.cp.audioId) clips.push(st.cp.audioId + '.mp3');
-      clips.push('rikshaw_moving.mp3');
-      return clips;
-    }
-
-    clips.push('prefix_location.mp3');
-    if (st.cp && st.cp.audioId) clips.push(st.cp.audioId + '.mp3');
-
-    if (st.stopped) {
-      clips.push('speed_jam.mp3');
+      if (c.announceSpecialAlerts) {
+        content.push('special_final_50m.mp3');
+      } else if (c.announceLocation && st.cp && st.cp.audioId) {
+        content.push('prefix_location.mp3');
+        content.push(st.cp.audioId + '.mp3');
+      }
+    } else if (st.cp && st.cp.id === 'gaital_bus_stand') {
+      if (c.announceSpecialAlerts) {
+        content.push('special_gaital.mp3');
+      } else if (c.announceLocation && st.cp.audioId) {
+        content.push('prefix_location.mp3');
+        content.push(st.cp.audioId + '.mp3');
+      }
+    } else if (st.mode === 'rickshaw') {
+      if (c.announceLocation) {
+        content.push('prefix_location.mp3');
+        if (st.cp && st.cp.audioId) content.push(st.cp.audioId + '.mp3');
+        content.push('rikshaw_moving.mp3');
+      }
     } else {
-      clips.push('speed_' + roundBucket(st.speed || 30, 5, 80, 5) + '.mp3');
+      if (c.announceLocation) {
+        content.push('prefix_location.mp3');
+        if (st.cp && st.cp.audioId) content.push(st.cp.audioId + '.mp3');
+      }
+
+      if (c.announceSpeed) {
+        if (st.stopped) {
+          content.push('speed_jam.mp3');
+        } else {
+          content.push('speed_' + nearestSpeedBucket(st.speed || 30) + '.mp3');
+        }
+      }
+
+      if (c.announceNextStop && st.nextCp) {
+        content.push('prefix_next_stop.mp3');
+        if (st.nextCp.audioId) content.push(st.nextCp.audioId + '.mp3');
+      }
+
+      if (c.announceEta) {
+        var eta = estimateEta(st.idx, st.km, st.speed, st.stopped);
+        if (eta) content.push('eta_' + roundBucket(eta, 5, 60, 5) + '.mp3');
+      }
     }
 
-    if (st.nextCp) {
-      clips.push('prefix_next_stop.mp3');
-      if (st.nextCp.audioId) clips.push(st.nextCp.audioId + '.mp3');
-    }
-
-    var eta = estimateEta(st.idx, st.km, st.speed, st.stopped);
-    if (eta) clips.push('eta_' + roundBucket(eta, 5, 60, 5) + '.mp3');
-
+    if (!content.length) return [];
+    var clips = [];
+    if (c.playChime) clips.push('prefix_intro_chime.wav');
+    for (var i = 0; i < content.length; i++) clips.push(content[i]);
     return clips;
   }
 
+  function preloadNeededAssets() {
+    if (!audioConfig.enabled) {
+      audio.syncPreload([]);
+      return;
+    }
+    var needed = [];
+    if (audioConfig.playChime) needed.push('prefix_intro_chime.wav');
+    if (currentState) {
+      var seq = buildSequence(currentState, audioConfig);
+      for (var i = 0; i < seq.length; i++) {
+        if (!contains(needed, seq[i])) needed.push(seq[i]);
+      }
+      if (audioConfig.announceSpeed && !contains(needed, 'speed_jam.mp3')) {
+        needed.push('speed_jam.mp3');
+      }
+    }
+    audio.syncPreload(needed);
+  }
+
   function announce() {
-    if (!audio.unlocked || !currentState) return;
+    if (!audio.unlocked || !currentState || !audioConfig.enabled) return;
     if (isLive && (!tracking || !arrived)) return;
-    audio.play(buildSequence(currentState));
+    var seq = buildSequence(currentState, audioConfig);
+    if (seq.length) audio.play(seq);
   }
 
   function checkPeriodicAnnounce() {
-    if (!audio.unlocked || !currentState) return;
+    if (!audio.unlocked || !currentState || !audioConfig.enabled) return;
     if (isLive && (!tracking || !arrived)) return;
-    var interval = currentState.mode === 'rickshaw'
-      ? (CONFIG.rickshawAnnouncementIntervalMs || 120000)
-      : (CONFIG.busAnnouncementIntervalMs || 900000);
+    var interval;
+    if (currentState.mode === 'rickshaw') {
+      interval = CONFIG.rickshawAnnouncementIntervalMs || 120000;
+    } else {
+      if (audioConfig.intervalMinutes <= 0) return;
+      interval = audioConfig.intervalMinutes * 60 * 1000;
+    }
     var now = new Date().getTime();
     if (!lastAnnounceTs) {
       lastAnnounceTs = now;
@@ -564,6 +830,9 @@
       showIdle('লোকেশন ডেটা পাওয়া যাচ্ছে না');
       return;
     }
+
+    applyRemoteSettings(data);
+
     if (!data.isTracking || !data.lat || !data.lng) {
       tracking = false;
       zeroStreak = 0;
@@ -577,7 +846,6 @@
     liveSpeed = (typeof data.speed === 'number') ? data.speed : null;
     if (liveSpeed !== null && liveSpeed <= 0.5) zeroStreak += 1;
     else zeroStreak = 0;
-    majorStopIds = (data.majorStopIds && data.majorStopIds.length) ? data.majorStopIds : [];
     lastLiveAt = new Date().getTime();
     setStatus('live', 'লাইভ');
 
@@ -610,6 +878,8 @@
 
   function fetchJson(url, cb) {
     var xhr = new XMLHttpRequest();
+    var sep = url.indexOf('?') === -1 ? '?' : '&';
+    var bustedUrl = url + sep + '_t=' + new Date().getTime();
     xhr.onreadystatechange = function () {
       if (xhr.readyState !== 4) return;
       if (xhr.status >= 200 && xhr.status < 300) {
@@ -625,7 +895,7 @@
       }
     };
     try {
-      xhr.open('GET', url, true);
+      xhr.open('GET', bustedUrl, true);
       xhr.send(null);
     } catch (e2) {
       cb(e2, null);
@@ -650,18 +920,21 @@
     var endpoint = dbUrl.replace(/\/+$/, '') + '/' + path + '.json';
     var interval = CONFIG.busPollIntervalMs || 60000;
 
-    function poll() {
+    function poll(afterCb) {
       fetchJson(endpoint, function (err, data) {
         if (err) {
           setStatus('offline', 'সংযোগ নেই');
+          if (afterCb) afterCb();
           return;
         }
         onLiveData(data);
+        if (afterCb) afterCb();
       });
     }
 
+    livePollNow = poll;
     poll();
-    setInterval(poll, interval);
+    setInterval(function () { poll(); }, interval);
   }
 
   function startSimulation() {
@@ -698,18 +971,32 @@
         if (unlock) unlock.className = 'off';
         audio.unlocked = true;
         lastAnnounceTs = new Date().getTime();
-        audio.play(['prefix_intro_chime.wav']);
+        ensureKeepAwakePlaying();
+        if (audioConfig.enabled && audioConfig.playChime) {
+          audio.play(['prefix_intro_chime.wav']);
+        }
       };
     }
 
     if (btnSpeak) {
       btnSpeak.onclick = function () {
-        if (audio.unlocked) announce();
+        ensureKeepAwakePlaying();
+        if (livePollNow) {
+          livePollNow(function () {
+            if (audio.unlocked && audioConfig.enabled) announce();
+          });
+        } else if (audio.unlocked && audioConfig.enabled) {
+          announce();
+        }
       };
     }
 
     audio.onStatus = function (playing) {
-      setText(speakBtnText, playing ? 'ঘোষণা চলছে' : 'লোকেশন জানুন');
+      if (playing) {
+        setText(speakBtnText, 'ঘোষণা চলছে');
+      } else {
+        setText(speakBtnText, audioConfig.enabled ? 'লোকেশন জানুন' : 'অডিও বন্ধ');
+      }
     };
 
     window.addEventListener('keydown', function (e) {
@@ -739,6 +1026,9 @@
     fitStage();
     measureRibbon();
     bindEvents();
+    renderSettingsCard();
+    initKeepAwake();
+    startRoadAnimation();
     startLive();
     updateUI(true);
 

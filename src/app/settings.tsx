@@ -5,6 +5,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -13,8 +14,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ROUTE_CHECKPOINTS } from '@/config/routeData';
 import { AppSettings, getAppSettings, loadAppSettings, saveAppSettings } from '@/services/settings';
-import { setFirebaseDatabaseUrl } from '@/services/firebaseClient';
+import { getFirebaseDatabaseUrl, pushSettingsToFirebase, setFirebaseDatabaseUrl } from '@/services/firebaseClient';
 import { refreshTrackingInterval, triggerManualAnnouncement } from '@/services/locationTracker';
+import { AudioSettings } from '@/types/journey';
 
 const C = {
   ink: '#090D10',
@@ -31,6 +33,18 @@ const C = {
 } as const;
 
 const INTERVAL_OPTIONS = [15, 30, 60, 120];
+const ANNOUNCE_INTERVAL_OPTIONS = [0, 5, 10, 15, 30];
+
+type AudioBooleanKey = Exclude<keyof AudioSettings, 'intervalMinutes'>;
+
+const AUDIO_PART_TOGGLES: { key: AudioBooleanKey; title: string; subtitle: string }[] = [
+  { key: 'playChime', title: 'শুরুতে চাইম', subtitle: 'ঘোষণার আগে শুরুর সুর বাজবে' },
+  { key: 'announceLocation', title: 'বর্তমান অবস্থান', subtitle: 'এখন কোন স্টপেজে আছেন তা বলবে' },
+  { key: 'announceSpeed', title: 'বাসের গতি', subtitle: 'গতি বা ধীর গতির অবস্থা বলবে' },
+  { key: 'announceNextStop', title: 'পরবর্তী স্টপেজ', subtitle: 'পরের স্টপেজের নাম বলবে' },
+  { key: 'announceEta', title: 'পৌঁছানোর সময়', subtitle: 'পরবর্তী স্টপে কত মিনিট লাগতে পারে তা বলবে' },
+  { key: 'announceSpecialAlerts', title: 'বিশেষ সতর্কতা', subtitle: 'গাইটাল ও বাসার ৫০ মিটার আগে বিশেষ ঘোষণা' },
+];
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -53,6 +67,26 @@ export default function SettingsScreen() {
     };
   }, []);
 
+  const toggleAudioKey = useCallback((key: AudioBooleanKey, value: boolean) => {
+    setSettings((prev) => ({
+      ...prev,
+      audio: {
+        ...prev.audio,
+        [key]: value,
+      },
+    }));
+  }, []);
+
+  const setAnnounceInterval = useCallback((minutes: number) => {
+    setSettings((prev) => ({
+      ...prev,
+      audio: {
+        ...prev.audio,
+        intervalMinutes: minutes,
+      },
+    }));
+  }, []);
+
   const toggleMajor = useCallback((id: string) => {
     setSettings((prev) => {
       const has = prev.majorStopIds.includes(id);
@@ -68,18 +102,27 @@ export default function SettingsScreen() {
       firebaseDbUrl: settings.firebaseDbUrl.trim().replace(/\/+$/, ''),
       pushIntervalSec: settings.pushIntervalSec,
       majorStopIds: settings.majorStopIds,
+      audio: settings.audio,
     });
     setFirebaseDatabaseUrl(next.firebaseDbUrl);
     await refreshTrackingInterval();
+    const synced = await pushSettingsToFirebase(next);
     setSettings(next);
-    return next;
+    return { next, synced };
   }, [settings]);
 
   const handleSave = useCallback(async () => {
     setSaving(true);
     try {
-      await persist();
-      Alert.alert('সংরক্ষিত', 'সেটিংস সংরক্ষণ করা হয়েছে।');
+      const { synced } = await persist();
+      const activeUrl = getFirebaseDatabaseUrl();
+      if (!activeUrl) {
+        Alert.alert('ফায়ারবেস সংযুক্ত নয়', 'সেটিংস ফোনে সেভ হয়েছে, তবে ডেটাবেস URL না থাকায় টিভিতে পাঠানো যায়নি।');
+      } else if (!synced) {
+        Alert.alert('স্থানীয়ভাবে সংরক্ষিত', 'সেটিংস ফোনে সেভ হয়েছে, তবে ফায়ারবেসে পাঠানো যায়নি।');
+      } else {
+        Alert.alert('সংরক্ষিত', 'সেটিংস সংরক্ষণ ও টিভিতে সিঙ্ক করা হয়েছে।');
+      }
     } finally {
       setSaving(false);
     }
@@ -145,6 +188,70 @@ export default function SettingsScreen() {
             keyboardType="url"
           />
           <Text style={styles.hint}>টিভির config.js-এ ব্যবহৃত একই লিংক দিন।</Text>
+        </View>
+
+        {/* Audio configuration */}
+        <Text style={styles.sectionTitle}>ভয়েস ঘোষণা সেটিংস</Text>
+        <View style={styles.card}>
+          <View style={styles.toggleRowMaster}>
+            <View style={styles.toggleCopy}>
+              <Text style={styles.toggleTitleMaster}>টিভিতে অডিও ঘোষণা চালু</Text>
+              <Text style={styles.toggleSub}>বন্ধ করলে টিভিতে কোনো ভয়েস ঘোষণা বাজবে না</Text>
+            </View>
+            <Switch
+              value={settings.audio.enabled}
+              onValueChange={(v) => toggleAudioKey('enabled', v)}
+              trackColor={{ false: C.panel2, true: 'rgba(242, 169, 59, 0.45)' }}
+              thumbColor={settings.audio.enabled ? C.signal : C.muted2}
+            />
+          </View>
+
+          <View style={[styles.toggleGroup, !settings.audio.enabled && styles.toggleGroupDisabled]}>
+            {AUDIO_PART_TOGGLES.map((item) => {
+              const value = settings.audio[item.key];
+              return (
+                <View key={item.key} style={styles.toggleRow}>
+                  <View style={styles.toggleCopy}>
+                    <Text style={styles.toggleTitle}>{item.title}</Text>
+                    <Text style={styles.toggleSub}>{item.subtitle}</Text>
+                  </View>
+                  <Switch
+                    value={value}
+                    disabled={!settings.audio.enabled}
+                    onValueChange={(v) => toggleAudioKey(item.key, v)}
+                    trackColor={{ false: C.panel2, true: 'rgba(242, 169, 59, 0.45)' }}
+                    thumbColor={value && settings.audio.enabled ? C.signal : C.muted2}
+                  />
+                </View>
+              );
+            })}
+
+            <View style={styles.intervalBlock}>
+              <Text style={styles.label}>নিয়মিত ঘোষণার বিরতি</Text>
+              <View style={styles.chipRow}>
+                {ANNOUNCE_INTERVAL_OPTIONS.map((min) => {
+                  const active = settings.audio.intervalMinutes === min;
+                  return (
+                    <Pressable
+                      key={min}
+                      disabled={!settings.audio.enabled}
+                      onPress={() => setAnnounceInterval(min)}
+                      style={({ pressed }) => [
+                        styles.chip,
+                        active && styles.chipActive,
+                        pressed && styles.pressedDim,
+                      ]}
+                    >
+                      <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                        {min === 0 ? 'বন্ধ' : `${min} মিনিট`}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Text style={styles.hint}>বাস চলাকালীন কত মিনিট পর পর টিভি নিজে ঘোষণা দেবে।</Text>
+            </View>
+          </View>
         </View>
 
         {/* Push interval */}
@@ -285,6 +392,32 @@ const styles = StyleSheet.create({
   chipActive: { borderColor: C.signal, backgroundColor: 'rgba(242, 169, 59, 0.12)' },
   chipText: { color: C.muted, fontSize: 12.5, fontWeight: '700' },
   chipTextActive: { color: C.signal },
+
+  toggleRowMaster: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: C.lineSoft,
+  },
+  toggleGroup: { marginTop: 4 },
+  toggleGroupDisabled: { opacity: 0.4 },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: C.lineSoft,
+  },
+  toggleCopy: { flex: 1 },
+  toggleTitleMaster: { color: C.cream, fontSize: 14.5, fontWeight: '800' },
+  toggleTitle: { color: C.creamDim, fontSize: 13.5, fontWeight: '700' },
+  toggleSub: { color: C.muted2, fontSize: 11.5, marginTop: 2, lineHeight: 16 },
+  intervalBlock: { marginTop: 12 },
 
   stopList: { marginTop: 10, borderTopWidth: 1, borderTopColor: C.lineSoft },
   stopRow: {

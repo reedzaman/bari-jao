@@ -70,17 +70,18 @@
         </div>
       </section>
 
-      <!-- Decorative parallax road scene (independent of journey progress) -->
+      <!-- Curved rainbow road scene with speed-driven stripes -->
       <section class="scene" aria-hidden="true">
         <div class="scenery far" id="layerFar"></div>
         <div class="scenery mid" id="layerMid"></div>
         <div class="scenery near" id="layerNear"></div>
         <div class="scenery fore" id="layerFore"></div>
-        <div class="road-viewport">
-          <div class="road">
-            <div class="road-dashes" id="roadDashes"></div>
-          </div>
-        </div>
+        <svg class="road-svg" viewBox="0 0 1280 208" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M -40 192 Q 640 96 1320 192" stroke="#131C23" stroke-width="88" fill="none" />
+          <path d="M -40 148 Q 640 52 1320 148" stroke="#3A4A55" stroke-width="2.5" fill="none" />
+          <path d="M -40 236 Q 640 140 1320 236" stroke="#2A3740" stroke-width="2.5" fill="none" />
+          <path id="roadDashPath" d="M -40 192 Q 640 96 1320 192" stroke="#6E808B" stroke-width="4" stroke-dasharray="36 28" stroke-linecap="round" stroke-dashoffset="0" fill="none" />
+        </svg>
         <div class="bus-anchor">
           <span class="streaks"><i></i><i></i><i></i></span>
           <img id="busImage" src="assets/img/bus.png" class="bus-image bus-moving" alt="">
@@ -118,11 +119,21 @@
             <span id="speakBtnText">লোকেশন জানুন</span>
             <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
           </button>
+
+          <aside id="settingsCard" class="settings-card" aria-label="অ্যাপ সেটিংস">
+            <span id="settingsSyncTag" class="settings-tag">ডিফল্ট সেটিংস</span>
+            <span id="settingsSummary" class="settings-summary">—</span>
+          </aside>
         </div>
       </footer>
 
     </main>
   </div>
+
+  <!-- Tiny looping video (matches dark background) to keep TV display awake -->
+  <video id="keepAwakeVideo" class="keep-awake" loop muted playsinline webkit-playsinline preload="auto" width="16" height="16" aria-hidden="true">
+    <source src="assets/keepawake.mp4" type="video/mp4">
+  </video>
 
   <script src="config.js"></script>
   <script src="routeData.js"></script>

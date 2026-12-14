@@ -20,7 +20,7 @@ AUDIO_ITEMS = [
     ("prefix_intro_chime", None), # keep existing wav
     ("prefix_location", "রিদের বর্তমান অবস্থান"),
     ("prefix_next_stop", "পরবর্তী স্থান"),
-    ("speed_jam", "বাসটি এখন জ্যামে আটকে আছে"),
+    ("speed_jam", "বাসটি ধীর গতিতে চলছে"),
     ("special_gaital", "রিদ গাইটাল বাসস্ট্যান্ডে পৌঁছেছে। এখন রিকশায় বাসার উদ্দেশ্যে রওনা হবে"),
     ("special_final_50m", "রিদ বাসার কাছাকাছি চলে এসেছে। অনুগ্রহ করে গেট খোলার প্রস্তুতি নিন। Dhonno bad"),
     ("rikshaw_moving", "রিকশা বাসার দিকে এগোচ্ছে"),

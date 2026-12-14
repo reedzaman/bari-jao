@@ -22,8 +22,19 @@ export function usePollingResource<TData>({
   const [error, setError] = useState('');
   const [isInitialLoading, setInitialLoading] = useState(enabled);
   const [isRefreshing, setRefreshing] = useState(false);
+  const [prevEnabled, setPrevEnabled] = useState(enabled);
   const inFlightRef = useRef(false);
   const hasLoadedRef = useRef(false);
+
+  if (prevEnabled !== enabled) {
+    setPrevEnabled(enabled);
+    if (!enabled) {
+      setData(initialData);
+      setError('');
+      setInitialLoading(false);
+      setRefreshing(false);
+    }
+  }
 
   const refresh = useCallback(
     async ({ keepDataOnError = true }: RefreshOptions = {}) => {
@@ -61,15 +72,14 @@ export function usePollingResource<TData>({
   useEffect(() => {
     if (!enabled) {
       hasLoadedRef.current = false;
-      setData(initialData);
-      setError('');
-      setInitialLoading(false);
-      setRefreshing(false);
-      return;
+      return undefined;
     }
 
-    void refresh({ keepDataOnError: false });
-  }, [enabled, initialData, refresh]);
+    const id = setTimeout(() => {
+      void refresh({ keepDataOnError: false });
+    }, 0);
+    return () => clearTimeout(id);
+  }, [enabled, refresh]);
 
   useEffect(() => {
     if (!enabled || intervalMs <= 0) {
