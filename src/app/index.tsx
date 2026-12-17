@@ -149,6 +149,20 @@ export default function HomeScreen() {
     [payload]
   );
 
+  const { visibleStops, windowStart } = useMemo(() => {
+    const WINDOW_SIZE = 5;
+    if (ROUTE.length <= WINDOW_SIZE) {
+      return { visibleStops: ROUTE, windowStart: 0 };
+    }
+    const anchor = currentIndex >= 0 ? currentIndex : 0;
+    const maxStart = ROUTE.length - WINDOW_SIZE;
+    const start = Math.max(0, Math.min(anchor - 2, maxStart));
+    return {
+      visibleStops: ROUTE.slice(start, start + WINDOW_SIZE),
+      windowStart: start,
+    };
+  }, [currentIndex]);
+
   const coveredKm = currentIndex >= 0 ? ROUTE_MODEL.cumulative[currentIndex] : 0;
   const totalKm = ROUTE_MODEL.total;
   const progressPct = Math.max(0, Math.min(100, (coveredKm / totalKm) * 100));
@@ -291,10 +305,13 @@ export default function HomeScreen() {
           <Text style={styles.historyLinkArrow}>›</Text>
         </Pressable>
 
-        {/* Route list */}
-        <Text style={styles.sectionTitle}>রুটের স্টপেজ · {ROUTE.length}</Text>
+        {/* Route list (5-stop window centered on current stop) */}
+        <Text style={styles.sectionTitle}>
+          রুটের স্টপেজ · {windowStart + 1}–{windowStart + visibleStops.length} / {ROUTE.length}
+        </Text>
         <View style={styles.listCard}>
-          {ROUTE.map((cp, i) => {
+          {visibleStops.map((cp, offset) => {
+            const i = windowStart + offset;
             const isCurrent = payload?.currentStopId === cp.id;
             const isPassed = currentIndex >= 0 && i < currentIndex;
             return (

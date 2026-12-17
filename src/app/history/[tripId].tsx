@@ -49,6 +49,7 @@ export default function TripDetailScreen() {
   const [trip, setTrip] = useState<TripData | null>(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [mapInteracting, setMapInteracting] = useState(false);
 
   const load = useCallback(async () => {
     if (!tripId) return;
@@ -145,7 +146,13 @@ export default function TripDetailScreen() {
           <Text style={styles.emptyText}>যাত্রাটি খুঁজে পাওয়া যায়নি।</Text>
         </View>
       ) : (
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          scrollEnabled={!mapInteracting}
+          nestedScrollEnabled
+        >
           {/* Summary */}
           <View style={styles.summaryCard}>
             <View style={styles.summaryTop}>
@@ -175,7 +182,7 @@ export default function TripDetailScreen() {
           {/* Map */}
           <Text style={styles.sectionTitle}>ম্যাপ</Text>
           <View style={[styles.mapCard, { height: mapH }]}>
-            <JourneyMap samples={samples} />
+            <JourneyMap samples={samples} onInteractionChange={setMapInteracting} />
           </View>
 
           {/* Route visualization */}
