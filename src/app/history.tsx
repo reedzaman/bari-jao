@@ -2,6 +2,7 @@ import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -11,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { buildHistoryExport, listTrips, TripMeta } from '@/services/historyStore';
+import { buildHistoryExport, deleteTrip, listTrips, TripMeta } from '@/services/historyStore';
 import { loadAppSettings } from '@/services/settings';
 import { getFirebaseDatabaseUrl, setFirebaseDatabaseUrl } from '@/services/firebaseClient';
 import { shareJson } from '@/services/exportTrips';
@@ -45,6 +46,7 @@ export default function HistoryScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [configured, setConfigured] = useState(!!getFirebaseDatabaseUrl().trim());
 
@@ -111,6 +113,44 @@ export default function HistoryScreen() {
   );
 
   const idsToExport = selected.size ? Array.from(selected) : trips.map((t) => t.tripId);
+
+  const performDelete = useCallback(async (tripId: string) => {
+    setDeletingId(tripId);
+    try {
+      const ok = await deleteTrip(tripId);
+      if (ok) {
+        setTrips((prev) => prev.filter((t) => t.tripId !== tripId));
+        setSelected((prev) => {
+          if (!prev.has(tripId)) return prev;
+          const next = new Set(prev);
+          next.delete(tripId);
+          return next;
+        });
+      } else {
+        Alert.alert('ব্যর্থ হয়েছে', 'যাত্রাটি মুছে ফেলা যায়নি। আবার চেষ্টা করুন।');
+      }
+    } finally {
+      setDeletingId(null);
+    }
+  }, []);
+
+  const confirmDelete = useCallback(
+    (trip: TripMeta) => {
+      const title = 'যাত্রাটি মুছে ফেলবেন?';
+      const msg = `${formatDateTime(trip.startedAt)} তারিখের যাত্রার সব রেকর্ড স্থায়ীভাবে মুছে যাবে।`;
+      if (Platform.OS === 'web') {
+        const g: any = globalThis as any;
+        if (typeof g.confirm === 'function' && !g.confirm(`${title}\n\n${msg}`)) return;
+        void performDelete(trip.tripId);
+      } else {
+        Alert.alert(title, msg, [
+          { text: 'বাতিল', style: 'cancel' },
+          { text: 'মুছে ফেলুন', style: 'destructive', onPress: () => void performDelete(trip.tripId) },
+        ]);
+      }
+    },
+    [performDelete]
+  );
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
@@ -220,6 +260,21 @@ export default function HistoryScreen() {
                     <Text style={styles.cardMetaDot}>·</Text>
                     <Text style={styles.cardMetaText}>{t.samples || 0} স্যাম্পল</Text>
                   </View>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => confirmDelete(t)}
+                  disabled={deletingId === t.tripId}
+                  style={({ pressed }) => [styles.deleteBtn, pressed && styles.pressedDim]}
+                  accessibilityRole="button"
+                  accessibilityLabel="যাত্রাটি মুছুন"
+                  hitSlop={8}
+                >
+                  {deletingId === t.tripId ? (
+                    <ActivityIndicator size="small" color={C.jam} />
+                  ) : (
+                    <Text style={styles.deleteBtnText}>✕</Text>
+                  )}
                 </Pressable>
               </View>
             );
@@ -341,5 +396,17 @@ const styles = StyleSheet.create({
 
   disabled: { opacity: 0.55 },
   pressedDim: { opacity: 0.85 },
+  deleteBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: '#4A2B23',
+    backgroundColor: 'rgba(229, 96, 62, 0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 6,
+  },
+  deleteBtnText: { color: C.jam, fontSize: 14, fontWeight: '800' },
   bottomSpacer: { height: 24 },
 });

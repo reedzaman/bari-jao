@@ -310,6 +310,28 @@ export async function getTrip(tripId: string): Promise<TripData | null> {
   return { tripId, meta, samples };
 }
 
+export async function deleteTrip(tripId: string): Promise<boolean> {
+  const base = root();
+  if (!base || !tripId) return false;
+  try {
+    const [resIndex, resSamples] = await Promise.all([
+      fetch(`${base}/tripIndex/${encodeURIComponent(tripId)}.json`, { method: 'DELETE' }),
+      fetch(`${base}/tripSamples/${encodeURIComponent(tripId)}.json`, { method: 'DELETE' }),
+    ]);
+    if (!resIndex.ok || !resSamples.ok) {
+      return false;
+    }
+    if (activeTripId === tripId) {
+      activeTripId = null;
+      await clearActive();
+    }
+    return true;
+  } catch (e) {
+    console.warn('[History] deleteTrip failed:', e);
+    return false;
+  }
+}
+
 export async function buildTripExport(tripId: string): Promise<any> {
   const trip = await getTrip(tripId);
   if (!trip) throw new Error('trip not found');

@@ -42,6 +42,12 @@ export interface JourneyPayload {
   settingsUpdatedAt?: number;
   /** Timestamp of the last manual announcement trigger (TV watches for changes). */
   announceAt?: number;
+  /** Active shortcut route id when traveler takes a rickshaw shortcut. */
+  shortcutId?: string;
+  /** Optional full-sentence audio clip id (without .mp3) for the active shortcut point. */
+  shortcutAudioId?: string;
+  /** Optional shortcut checkpoint id (e.g. shortcut_bailey_p1, shortcut_shogra_jamtola, gorosthan_er_mor). */
+  shortcutPointId?: string;
 }
 
 export interface TrackerState {

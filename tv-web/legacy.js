@@ -12,6 +12,8 @@
 
   var CONFIG = window.BARI_CONFIG || {};
   var ROUTE = window.ROUTE_CHECKPOINTS || [];
+  var SHORTCUTS = window.SHORTCUT_CHECKPOINTS || [];
+  var HOME = window.HOME_COORDINATES || { lat: 24.447334, lng: 90.767272 };
 
   var DENSITY_DEFAULT_SPEED = { Extreme: 12, High: 18, Moderate: 26, Low: 35, 'Very Low': 50 };
   var ETA_BASE_SPEED = { Extreme: 12, High: 16, Moderate: 24, Low: 32, 'Very Low': 48 };
@@ -81,6 +83,7 @@
   var routeWidthPx = 998;
   var hasTransform = false;
   var currentState = null;
+  var activeShortcut = null;
   var simTimer = null;
   var livePollNow = null;
   var roadSpeedKmh = 0;
@@ -348,7 +351,8 @@
 
     var active = segIdx;
     var radius = ROUTE[bestNode].radiusMeters || 150;
-    if (bestNodeDist <= radius) {
+    var atBestNode = bestNodeDist <= radius;
+    if (atBestNode) {
       active = bestNode;
       if (bestNode < ROUTE.length - 1) {
         segIdx = bestNode;
@@ -359,9 +363,35 @@
       }
     }
 
+    // Check rickshaw shortcut geofences unless already at home or inside a local arrival/rickshaw stop.
+    var matchedShortcut = null;
+    var bestNodeMode = ROUTE[bestNode] ? ROUTE[bestNode].mode : '';
+    var distHome = distanceMeters(lat, lng, HOME.lat, HOME.lng);
+    var blockedByLocal = distHome <= 90 || (atBestNode && (bestNodeMode === 'arrival' || bestNodeMode === 'rickshaw'));
+    if (!blockedByLocal && SHORTCUTS.length) {
+      var bestScDist = 1e12;
+      for (i = 0; i < SHORTCUTS.length; i++) {
+        var sc = SHORTCUTS[i];
+        var sd = distanceMeters(lat, lng, sc.lat, sc.lng);
+        if (sd <= sc.radiusMeters && sd < bestScDist) {
+          bestScDist = sd;
+          matchedShortcut = sc;
+        }
+      }
+    }
+
+    if (matchedShortcut) {
+      return {
+        activeIndex: Math.floor(matchedShortcut.equivalentRouteIndex),
+        floatIndex: matchedShortcut.equivalentRouteIndex,
+        shortcut: matchedShortcut
+      };
+    }
+
     return {
       activeIndex: active,
-      floatIndex: (active === ROUTE.length - 1) ? ROUTE.length - 1 : segIdx + segT
+      floatIndex: (active === ROUTE.length - 1) ? ROUTE.length - 1 : segIdx + segT,
+      shortcut: null
     };
   }
 
@@ -483,19 +513,24 @@
     var nextIdx = Math.min(idx + 1, ROUTE.length - 1);
     var cp = ROUTE[idx];
     var nextCp = ROUTE[nextIdx];
+    var sc = activeShortcut;
 
     var speed = isLive ? (liveSpeed === null ? 0 : liveSpeed) : speedForIndex(idx);
-    var isArrival = idx === ROUTE.length - 1;
+    var isArrival = !sc && idx === ROUTE.length - 1;
     var stopped = isLive ? (zeroStreak >= 2) : (speed <= 0 && !isArrival);
-    var mode = isArrival ? 'arrival' : (stopped ? 'jam' : ((cp.mode === 'rickshaw' || cp.mode === 'arrival') ? 'rickshaw' : 'bus'));
+    var mode = sc ? 'rickshaw' : (isArrival ? 'arrival' : (stopped ? 'jam' : ((cp.mode === 'rickshaw' || cp.mode === 'arrival') ? 'rickshaw' : 'bus')));
 
     var pct = totalKm > 0 ? Math.round(km / totalKm * 100) : 0;
     setText(progressPctEl, bn(pct) + '% সম্পন্ন');
     setText(distCoveredEl, bn(km.toFixed(1)) + ' কিমি সম্পন্ন');
     setText(distRemainingEl, bn(Math.max(0, totalKm - km).toFixed(1)) + ' কিমি বাকি');
-    setText(currentLocation, cp.banglaName);
+    setText(currentLocation, sc ? sc.banglaName : cp.banglaName);
 
-    if (mode === 'arrival') {
+    if (sc) {
+      setText(speedBadge, 'শর্টকাট · রিকশায় বাসার দিকে এগোচ্ছে');
+      setText(nextStopEl, sc.nextStopBanglaName);
+      setText(nextEtaEl, 'বিকল্প পথ (রিকশা)');
+    } else if (mode === 'arrival') {
       setText(speedBadge, 'গন্তব্যে পৌঁছেছেন');
       setText(nextStopEl, 'নিজ বাসা');
       setText(nextEtaEl, '৫০ মিটার বাকি · গেট খোলার প্রস্তুতি নিন');
@@ -526,7 +561,8 @@
       nextCp: nextCp,
       mode: mode,
       speed: speed,
-      stopped: stopped
+      stopped: stopped,
+      shortcut: sc || null
     };
 
     roadSpeedKmh = (mode === 'arrival' || stopped) ? 0 : Math.max(0, Number(speed) || 0);
@@ -730,6 +766,14 @@
         content.push('prefix_location.mp3');
         content.push(st.cp.audioId + '.mp3');
       }
+    } else if (st.shortcut) {
+      if (st.shortcut.announcementAudioId) {
+        content.push(st.shortcut.announcementAudioId + '.mp3');
+      } else if (c.announceLocation) {
+        content.push('prefix_location.mp3');
+        if (st.shortcut.audioId) content.push(st.shortcut.audioId + '.mp3');
+        content.push('rikshaw_moving.mp3');
+      }
     } else if (st.mode === 'rickshaw') {
       if (c.announceLocation) {
         content.push('prefix_location.mp3');
@@ -851,17 +895,18 @@
 
     var a = analyze(data.lat, data.lng);
     if (a) {
+      activeShortcut = a.shortcut || null;
       coveredKm = kmForFloatIndex(a.floatIndex);
       updateUI(true);
 
       var idx = indexForKm(coveredKm);
-      var stopId = ROUTE[idx] ? ROUTE[idx].id : null;
+      var stopId = activeShortcut ? activeShortcut.id : (ROUTE[idx] ? ROUTE[idx].id : null);
       if (stopId) {
         if (lastStopId === null) {
           lastStopId = stopId;
         } else if (stopId !== lastStopId) {
           lastStopId = stopId;
-          if (audio.unlocked && contains(majorStopIds, stopId)) announce();
+          if (audio.unlocked && (activeShortcut || contains(majorStopIds, stopId))) announce();
         }
       }
     }

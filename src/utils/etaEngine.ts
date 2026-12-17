@@ -1,4 +1,10 @@
-import { ROUTE_CHECKPOINTS, RouteCheckpoint } from '@/config/routeData';
+import {
+  HOME_COORDINATES,
+  ROUTE_CHECKPOINTS,
+  RouteCheckpoint,
+  SHORTCUT_CHECKPOINTS,
+  ShortcutCheckpoint,
+} from '@/config/routeData';
 
 const DENSITY_SPEED_KMH: Record<string, number> = {
   'Extreme': 12,
@@ -37,6 +43,7 @@ export interface PositionAnalysis {
   isFinalArrival: boolean;
   isStuckInJam: boolean;
   progressPercent: number;
+  shortcut?: ShortcutCheckpoint;
 }
 
 export function analyzePosition(
@@ -61,6 +68,80 @@ export function analyzePosition(
   const isAtCheckpoint = minDistance <= currentCheckpoint.radiusMeters;
   const isRickshaw = currentCheckpoint.mode === 'rickshaw' || currentCheckpoint.mode === 'arrival';
   const isFinalArrival = closestIndex === checkpoints.length - 1;
+
+  // Check rickshaw shortcut geofences — only if NOT already at home or directly inside a
+  // main-route arrival/rickshaw checkpoint (e.g. basha_theke_50m is ~171m from Jamtola).
+  const distToHome = getDistanceMeters(currentLat, currentLng, HOME_COORDINATES.lat, HOME_COORDINATES.lng);
+  const blockedByHomeOrLocalStop =
+    distToHome <= 90 || (isAtCheckpoint && (currentCheckpoint.mode === 'arrival' || currentCheckpoint.mode === 'rickshaw'));
+
+  if (!blockedByHomeOrLocalStop) {
+    let matchedShortcut: ShortcutCheckpoint | undefined;
+    let bestShortcutDist = Infinity;
+    for (let i = 0; i < SHORTCUT_CHECKPOINTS.length; i++) {
+      const sc = SHORTCUT_CHECKPOINTS[i];
+      const d = getDistanceMeters(currentLat, currentLng, sc.lat, sc.lng);
+      if (d <= sc.radiusMeters && d < bestShortcutDist) {
+        bestShortcutDist = d;
+        matchedShortcut = sc;
+      }
+    }
+
+    if (matchedShortcut) {
+      const shikkhokIdx = checkpoints.findIndex((c) => c.id === 'shikkhok_polli');
+      const virtualCurrent: RouteCheckpoint = {
+        id: matchedShortcut.id,
+        name: matchedShortcut.name,
+        banglaName: matchedShortcut.banglaName,
+        lat: matchedShortcut.lat,
+        lng: matchedShortcut.lng,
+        radiusMeters: matchedShortcut.radiusMeters,
+        mode: 'rickshaw',
+        trafficDensity: 'Low',
+        checkpointType: 'Passing by Checkpoint',
+        stoppageMinutes: 0,
+        distanceToNextKm: 0.4,
+        audioId: matchedShortcut.audioId || matchedShortcut.announcementAudioId || '',
+      };
+
+      const nextShortcutCp = SHORTCUT_CHECKPOINTS.find((s) => s.id === matchedShortcut!.nextStopId);
+      const nextMainCp = checkpoints.find((c) => c.id === matchedShortcut!.nextStopId);
+      const virtualNext: RouteCheckpoint = nextMainCp || {
+        id: matchedShortcut.nextStopId,
+        name: nextShortcutCp?.name || matchedShortcut.nextStopBanglaName,
+        banglaName: matchedShortcut.nextStopBanglaName,
+        lat: nextShortcutCp?.lat ?? HOME_COORDINATES.lat,
+        lng: nextShortcutCp?.lng ?? HOME_COORDINATES.lng,
+        radiusMeters: nextShortcutCp?.radiusMeters ?? 100,
+        mode: 'rickshaw',
+        trafficDensity: 'Low',
+        checkpointType: 'Passing by Checkpoint',
+        stoppageMinutes: 0,
+        distanceToNextKm: 0.3,
+        audioId: nextShortcutCp?.audioId || '',
+      };
+
+      const distToNextKm = getDistanceMeters(currentLat, currentLng, virtualNext.lat, virtualNext.lng) / 1000;
+      const anchorIdx = Math.max(0, Math.min(checkpoints.length - 1, Math.floor(matchedShortcut.equivalentRouteIndex)));
+      const effectiveSpeed = forceJam ? 0 : Math.round(currentSpeedKmh);
+
+      return {
+        closestIndex: shikkhokIdx >= 0 ? shikkhokIdx - 1 : anchorIdx,
+        currentCheckpoint: virtualCurrent,
+        nextCheckpoint: virtualNext,
+        distanceToClosestMeters: Math.round(bestShortcutDist),
+        isAtCheckpoint: true,
+        distanceToNextKm: Number(distToNextKm.toFixed(2)),
+        currentSpeedKmh: effectiveSpeed,
+        estimatedMinutesToNext: null,
+        isRickshaw: true,
+        isFinalArrival: false,
+        isStuckInJam: forceJam,
+        progressPercent: Math.round((matchedShortcut.equivalentRouteIndex / Math.max(1, checkpoints.length - 1)) * 100),
+        shortcut: matchedShortcut,
+      };
+    }
+  }
 
   let nextIndex = closestIndex + 1;
   if (nextIndex >= checkpoints.length) {

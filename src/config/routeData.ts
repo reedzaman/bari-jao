@@ -501,3 +501,84 @@ export const HOME_COORDINATES = {
   lng: 90.767272,
 };
 
+export interface ShortcutCheckpoint {
+  id: string;
+  shortcutId: 'bailey_to_shikkhokpolli' | 'shogra_to_shikkhokpolli' | 'shared_gorosthan';
+  name: string;
+  banglaName: string;
+  lat: number;
+  lng: number;
+  radiusMeters: number;
+  /** Full-sentence Bengali announcement clip (without .mp3) for this shortcut zone. */
+  announcementAudioId?: string;
+  /** Named stop clip (without .mp3) used when announcing prefix_location + stop + rikshaw_moving. */
+  audioId?: string;
+  nextStopId: string;
+  nextStopBanglaName: string;
+  /** Equivalent main-route float index for progress display (between bailey_bridge and shikkhok_polli). */
+  equivalentRouteIndex: number;
+}
+
+/**
+ * Rickshaw shortcut checkpoints (only matched when GPS falls strictly inside their radius).
+ * Kept separate from ROUTE_CHECKPOINTS so the standard 34-stop bus route is untouched.
+ *
+ * Shortcut 1: Bailey Bridge -> unnamed p1 -> unnamed p2 -> Gorosthan er Mor -> Shikkhok Polli
+ * Shortcut 2: Shogra Bissho Road -> Jamtola (radius < 400m) -> Gorosthan er Mor -> Shikkhok Polli
+ */
+export const SHORTCUT_CHECKPOINTS: ShortcutCheckpoint[] = [
+  {
+    id: 'shortcut_bailey_p1',
+    shortcutId: 'bailey_to_shikkhokpolli',
+    name: 'Bailey Bridge Shortcut (1)',
+    banglaName: 'বেইলি ব্রিজ – শিক্ষক পল্লী শর্টকাট',
+    lat: 24.441826,
+    lng: 90.756279,
+    radiusMeters: 300,
+    announcementAudioId: 'shortcut_bailey_to_shikkhokpolli',
+    nextStopId: 'gorosthan_er_mor',
+    nextStopBanglaName: 'গোরস্থানের মোড়',
+    equivalentRouteIndex: 29.2,
+  },
+  {
+    id: 'shortcut_bailey_p2',
+    shortcutId: 'bailey_to_shikkhokpolli',
+    name: 'Bailey Bridge Shortcut (2)',
+    banglaName: 'বেইলি ব্রিজ – শিক্ষক পল্লী শর্টকাট',
+    lat: 24.442642,
+    lng: 90.762114,
+    radiusMeters: 280,
+    announcementAudioId: 'shortcut_bailey_to_shikkhokpolli',
+    nextStopId: 'gorosthan_er_mor',
+    nextStopBanglaName: 'গোরস্থানের মোড়',
+    equivalentRouteIndex: 30.0,
+  },
+  {
+    id: 'shortcut_shogra_jamtola',
+    shortcutId: 'shogra_to_shikkhokpolli',
+    name: 'Jamtola',
+    banglaName: 'জামতলা (শগ্রা শর্টকাট)',
+    lat: 24.448017944641155,
+    lng: 90.76629621198039,
+    radiusMeters: 200, // strictly < 400m; home/basha_theke_50m always takes priority
+    announcementAudioId: 'shortcut_shogra_jamtola',
+    audioId: 'stop_jamtola',
+    nextStopId: 'gorosthan_er_mor',
+    nextStopBanglaName: 'গোরস্থানের মোড়',
+    equivalentRouteIndex: 29.8,
+  },
+  {
+    id: 'gorosthan_er_mor',
+    shortcutId: 'shared_gorosthan',
+    name: 'Gorosthan er Mor',
+    banglaName: 'গোরস্থানের মোড়',
+    lat: 24.443186170888477,
+    lng: 90.76531408037572,
+    radiusMeters: 180,
+    audioId: 'stop_gorosthan_er_mor',
+    nextStopId: 'shikkhok_polli',
+    nextStopBanglaName: 'শিক্ষক পল্লী',
+    equivalentRouteIndex: 30.6,
+  },
+];
+

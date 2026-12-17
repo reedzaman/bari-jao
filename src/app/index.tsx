@@ -4,6 +4,7 @@ import {
   Alert,
   Animated,
   DimensionValue,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,7 +21,7 @@ import {
 } from '@/services/locationTracker';
 import { getFirebaseDatabaseUrl, setFirebaseDatabaseUrl } from '@/services/firebaseClient';
 import { loadAppSettings } from '@/services/settings';
-import { ROUTE_CHECKPOINTS } from '@/config/routeData';
+import { ROUTE_CHECKPOINTS, SHORTCUT_CHECKPOINTS } from '@/config/routeData';
 import { JourneyPayload } from '@/types/journey';
 
 const C = {
@@ -116,17 +117,43 @@ export default function HomeScreen() {
     return undefined;
   }, [isTracking, pulse]);
 
-  const handleToggle = useCallback(async () => {
-    if (loading) return;
+  const performStop = useCallback(async () => {
     setLoading(true);
     try {
-      if (isTracking) {
-        await stopLocationTracking();
-        setIsTracking(false);
+      await stopLocationTracking();
+      setIsTracking(false);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'লোকেশন বন্ধ করা যায়নি।';
+      Alert.alert('ত্রুটি', message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const handleToggle = useCallback(async () => {
+    if (loading) return;
+    if (isTracking) {
+      const title = 'শেয়ারিং বন্ধ করবেন?';
+      const msg = 'এখন বন্ধ করলে আপনার বাবা আর টিভিতে আপনার লাইভ অবস্থান দেখতে পারবেন না।';
+      if (Platform.OS === 'web') {
+        const g: any = globalThis as any;
+        if (typeof g.confirm === 'function' && !g.confirm(`${title}\n\n${msg}`)) {
+          return;
+        }
+        await performStop();
       } else {
-        await startLocationTracking();
-        setIsTracking(true);
+        Alert.alert(title, msg, [
+          { text: 'না, চালু থাকুক', style: 'cancel' },
+          { text: 'হ্যাঁ, বন্ধ করুন', style: 'destructive', onPress: () => void performStop() },
+        ]);
       }
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await startLocationTracking();
+      setIsTracking(true);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'লোকেশন চালু করা যায়নি।';
       Alert.alert(
@@ -136,7 +163,7 @@ export default function HomeScreen() {
     } finally {
       setLoading(false);
     }
-  }, [isTracking, loading]);
+  }, [isTracking, loading, performStop]);
 
   const openSettings = useCallback(() => {
     router.push('/settings');
@@ -144,10 +171,21 @@ export default function HomeScreen() {
 
   const trimmedUrl = firebaseUrl.trim();
 
-  const currentIndex = useMemo(
-    () => (payload ? ROUTE.findIndex((cp) => cp.id === payload.currentStopId) : -1),
+  const activeShortcut = useMemo(
+    () => (payload?.shortcutPointId ? SHORTCUT_CHECKPOINTS.find((s) => s.id === payload.shortcutPointId) ?? null : null),
     [payload]
   );
+
+  const currentIndex = useMemo(() => {
+    if (!payload) return -1;
+    const direct = ROUTE.findIndex((cp) => cp.id === payload.currentStopId);
+    if (direct >= 0) return direct;
+    if (activeShortcut) {
+      const shikkhokIdx = ROUTE.findIndex((cp) => cp.id === 'shikkhok_polli');
+      return shikkhokIdx >= 0 ? shikkhokIdx : Math.floor(activeShortcut.equivalentRouteIndex);
+    }
+    return -1;
+  }, [payload, activeShortcut]);
 
   const { visibleStops, windowStart } = useMemo(() => {
     const WINDOW_SIZE = 5;
@@ -163,7 +201,16 @@ export default function HomeScreen() {
     };
   }, [currentIndex]);
 
-  const coveredKm = currentIndex >= 0 ? ROUTE_MODEL.cumulative[currentIndex] : 0;
+  const coveredKm = useMemo(() => {
+    if (activeShortcut) {
+      const fi = Math.max(0, Math.min(ROUTE.length - 1, activeShortcut.equivalentRouteIndex));
+      const lo = Math.floor(fi);
+      const hi = Math.min(ROUTE.length - 1, lo + 1);
+      const t = fi - lo;
+      return ROUTE_MODEL.cumulative[lo] + (ROUTE_MODEL.cumulative[hi] - ROUTE_MODEL.cumulative[lo]) * t;
+    }
+    return currentIndex >= 0 ? ROUTE_MODEL.cumulative[currentIndex] : 0;
+  }, [activeShortcut, currentIndex]);
   const totalKm = ROUTE_MODEL.total;
   const progressPct = Math.max(0, Math.min(100, (coveredKm / totalKm) * 100));
 
@@ -187,7 +234,7 @@ export default function HomeScreen() {
     statusLabel = 'সেটআপ প্রয়োজন';
     statusKind = 'setup';
   }
-  const statusColor = statusKind === 'live' ? C.signal : statusKind === 'setup' ? C.jam : C.muted;
+  const statusColor = activeShortcut ? C.rick : statusKind === 'live' ? C.signal : statusKind === 'setup' ? C.jam : C.muted;
 
   const heroName = payload && (isTracking || currentIndex >= 0) ? payload.currentStopName : 'যাত্রা শুরু করুন';
 
@@ -249,6 +296,12 @@ export default function HomeScreen() {
             {heroName}
           </Text>
 
+          {activeShortcut ? (
+            <View style={styles.shortcutPill}>
+              <Text style={styles.shortcutPillText}>শর্টকাট · রিকশায় বাসার দিকে এগোচ্ছে</Text>
+            </View>
+          ) : null}
+
           {isTracking ? (
             <Text style={styles.heroMeta}>সর্বশেষ আপডেট · {updatedLabel}</Text>
           ) : (
@@ -274,8 +327,12 @@ export default function HomeScreen() {
             <Text style={styles.nextName} numberOfLines={1}>
               {isTracking ? nextName : '—'}
             </Text>
-            <Text style={styles.nextEta}>
-              {isTracking && etaMinutes ? `~${etaMinutes} মিনিট বাকি` : 'অপেক্ষায়'}
+            <Text style={[styles.nextEta, activeShortcut && { color: C.rick }]}>
+              {activeShortcut
+                ? 'বিকল্প পথ (রিকশা)'
+                : isTracking && etaMinutes
+                  ? `~${etaMinutes} মিনিট বাকি`
+                  : 'অপেক্ষায়'}
             </Text>
           </View>
         </View>
@@ -428,6 +485,17 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   heroMeta: { color: C.muted, fontSize: 12.5, marginTop: 6 },
+  shortcutPill: {
+    alignSelf: 'flex-start',
+    marginTop: 8,
+    backgroundColor: 'rgba(79, 182, 196, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(79, 182, 196, 0.45)',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  shortcutPillText: { color: C.rick, fontSize: 11.5, fontWeight: '700' },
 
   readoutRow: { flexDirection: 'row', gap: 12 },
   readoutCard: {

@@ -131,6 +131,16 @@
           content.push(`${state.currentCheckpoint.audioId}.mp3`);
         }
       }
+      // 2.5. Active Rickshaw Shortcut (Bailey Bridge or Shogra -> Gorosthan er Mor -> Shikkhok Polli)
+      else if (state.shortcut) {
+        if (state.shortcut.announcementAudioId) {
+          content.push(`${state.shortcut.announcementAudioId}.mp3`);
+        } else if (cfg.announceLocation) {
+          content.push('prefix_location.mp3');
+          if (state.shortcut.audioId) content.push(`${state.shortcut.audioId}.mp3`);
+          content.push('rikshaw_moving.mp3');
+        }
+      }
       // 3. Rickshaw Phase (Inside Kishoreganj town)
       else if (state.isRickshaw) {
         if (cfg.announceLocation) {

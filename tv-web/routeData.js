@@ -479,7 +479,71 @@ var ROUTE_CHECKPOINTS = [
   }
 ];
 
+var HOME_COORDINATES = {
+  lat: 24.447334,
+  lng: 90.767272
+};
+
+// Rickshaw shortcut checkpoints (matched only when strictly inside radiusMeters).
+var SHORTCUT_CHECKPOINTS = [
+  {
+    id: 'shortcut_bailey_p1',
+    shortcutId: 'bailey_to_shikkhokpolli',
+    name: 'Bailey Bridge Shortcut (1)',
+    banglaName: 'বেইলি ব্রিজ – শিক্ষক পল্লী শর্টকাট',
+    lat: 24.441826,
+    lng: 90.756279,
+    radiusMeters: 300,
+    announcementAudioId: 'shortcut_bailey_to_shikkhokpolli',
+    nextStopId: 'gorosthan_er_mor',
+    nextStopBanglaName: 'গোরস্থানের মোড়',
+    equivalentRouteIndex: 29.2
+  },
+  {
+    id: 'shortcut_bailey_p2',
+    shortcutId: 'bailey_to_shikkhokpolli',
+    name: 'Bailey Bridge Shortcut (2)',
+    banglaName: 'বেইলি ব্রিজ – শিক্ষক পল্লী শর্টকাট',
+    lat: 24.442642,
+    lng: 90.762114,
+    radiusMeters: 280,
+    announcementAudioId: 'shortcut_bailey_to_shikkhokpolli',
+    nextStopId: 'gorosthan_er_mor',
+    nextStopBanglaName: 'গোরস্থানের মোড়',
+    equivalentRouteIndex: 30.0
+  },
+  {
+    id: 'shortcut_shogra_jamtola',
+    shortcutId: 'shogra_to_shikkhokpolli',
+    name: 'Jamtola',
+    banglaName: 'জামতলা (শগ্রা শর্টকাট)',
+    lat: 24.448017944641155,
+    lng: 90.76629621198039,
+    radiusMeters: 200,
+    announcementAudioId: 'shortcut_shogra_jamtola',
+    audioId: 'stop_jamtola',
+    nextStopId: 'gorosthan_er_mor',
+    nextStopBanglaName: 'গোরস্থানের মোড়',
+    equivalentRouteIndex: 29.8
+  },
+  {
+    id: 'gorosthan_er_mor',
+    shortcutId: 'shared_gorosthan',
+    name: 'Gorosthan er Mor',
+    banglaName: 'গোরস্থানের মোড়',
+    lat: 24.443186170888477,
+    lng: 90.76531408037572,
+    radiusMeters: 180,
+    audioId: 'stop_gorosthan_er_mor',
+    nextStopId: 'shikkhok_polli',
+    nextStopBanglaName: 'শিক্ষক পল্লী',
+    equivalentRouteIndex: 30.6
+  }
+];
+
 if (typeof window !== 'undefined') {
   window.ROUTE_CHECKPOINTS = ROUTE_CHECKPOINTS;
+  window.SHORTCUT_CHECKPOINTS = SHORTCUT_CHECKPOINTS;
+  window.HOME_COORDINATES = HOME_COORDINATES;
 }
 

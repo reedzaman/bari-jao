@@ -149,6 +149,9 @@ export async function processLocationUpdate(location: Location.LocationObject): 
     pushIntervalSec: settings.pushIntervalSec,
     audioConfig: settings.audio,
     announceAt: announceAt || undefined,
+    shortcutId: analysis.shortcut?.shortcutId,
+    shortcutAudioId: analysis.shortcut?.announcementAudioId,
+    shortcutPointId: analysis.shortcut?.id,
   };
 
   notifyListeners(payload);

@@ -2,6 +2,7 @@ import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,7 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
-import { buildTripExport, getTrip, TripData } from '@/services/historyStore';
+import { buildTripExport, deleteTrip, getTrip, TripData } from '@/services/historyStore';
 import { loadAppSettings } from '@/services/settings';
 import { setFirebaseDatabaseUrl } from '@/services/firebaseClient';
 import { shareJson } from '@/services/exportTrips';
@@ -49,6 +50,7 @@ export default function TripDetailScreen() {
   const [trip, setTrip] = useState<TripData | null>(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [mapInteracting, setMapInteracting] = useState(false);
 
   const load = useCallback(async () => {
@@ -80,6 +82,37 @@ export default function TripDetailScreen() {
       setExporting(false);
     }
   }, [tripId]);
+
+  const performDelete = useCallback(async () => {
+    if (!tripId) return;
+    setDeleting(true);
+    try {
+      const ok = await deleteTrip(String(tripId));
+      if (ok) {
+        if (router.canGoBack()) router.back();
+        else router.replace('/history');
+      } else {
+        Alert.alert('ব্যর্থ হয়েছে', 'যাত্রাটি মুছে ফেলা যায়নি।');
+      }
+    } finally {
+      setDeleting(false);
+    }
+  }, [tripId, router]);
+
+  const confirmDelete = useCallback(() => {
+    const title = 'যাত্রাটি মুছে ফেলবেন?';
+    const msg = 'এই যাত্রার সব রেকর্ড ও ম্যাপ ডেটা স্থায়ীভাবে মুছে যাবে।';
+    if (Platform.OS === 'web') {
+      const g: any = globalThis as any;
+      if (typeof g.confirm === 'function' && !g.confirm(`${title}\n\n${msg}`)) return;
+      void performDelete();
+    } else {
+      Alert.alert(title, msg, [
+        { text: 'বাতিল', style: 'cancel' },
+        { text: 'মুছে ফেলুন', style: 'destructive', onPress: () => void performDelete() },
+      ]);
+    }
+  }, [performDelete]);
 
   const chartW = Math.max(240, Math.min(width, 720) - 68);
   const mapH = Math.max(300, Math.min(400, Math.round(Math.min(width, 720) * 0.6)));
@@ -238,13 +271,25 @@ export default function TripDetailScreen() {
 
           <Pressable
             onPress={download}
-            disabled={exporting}
-            style={({ pressed }) => [styles.downloadBtn, pressed && styles.pressedDim, exporting && styles.disabled]}
+            disabled={exporting || deleting}
+            style={({ pressed }) => [styles.downloadBtn, pressed && styles.pressedDim, (exporting || deleting) && styles.disabled]}
           >
             {exporting ? (
               <ActivityIndicator color={C.signalInk} />
             ) : (
               <Text style={styles.downloadText}>JSON ডাউনলোড করুন</Text>
+            )}
+          </Pressable>
+
+          <Pressable
+            onPress={confirmDelete}
+            disabled={deleting || exporting}
+            style={({ pressed }) => [styles.deleteTripBtn, pressed && styles.pressedDim, (deleting || exporting) && styles.disabled]}
+          >
+            {deleting ? (
+              <ActivityIndicator color={C.jam} />
+            ) : (
+              <Text style={styles.deleteTripText}>যাত্রাটি মুছে ফেলুন</Text>
             )}
           </Pressable>
 
@@ -314,6 +359,16 @@ const styles = StyleSheet.create({
     paddingVertical: 15, alignItems: 'center',
   },
   downloadText: { color: C.signalInk, fontSize: 15, fontWeight: '800' },
+  deleteTripBtn: {
+    marginTop: 4,
+    backgroundColor: 'rgba(229, 96, 62, 0.1)',
+    borderWidth: 1,
+    borderColor: '#5C382E',
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  deleteTripText: { color: C.jam, fontSize: 14, fontWeight: '800' },
   disabled: { opacity: 0.6 },
   pressedDim: { opacity: 0.85 },
   bottomSpacer: { height: 24 },
